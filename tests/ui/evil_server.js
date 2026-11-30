@@ -13,6 +13,7 @@ const manifest = {
     { shelf: 'apps', name: 'tool.zip', size: 3 },
     { shelf: 'books', name: 'good.epub', size: 8 },
     { shelf: 'books', name: 'short.epub', size: 100 },
+    { shelf: 'books', name: 'missing.epub', size: 5 },
     { shelf: 'books', name: 'huge.epub', size: 99999999999 },
     { shelf: '../etc', name: 'x', size: 1 },
     { shelf: 'books', name: 'dot/dot.epub', size: 3 },

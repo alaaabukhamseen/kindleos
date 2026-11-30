@@ -40,7 +40,7 @@ Turn Wi-Fi SSH off in Jobman afterwards; after this one install you do not need 
 
 ## Updates (only when you press Update)
 
-Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.0 - Update** at the bottom of the home screen, then **Check for an update**.
+Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.1 - Update** at the bottom of the home screen, then **Check for an update**.
 The Kindle looks at the newest **GitHub release of this repository** (no website, no setup, no password). If a newer version is
 there, you are asked "Update now?"; only if you say yes does anything change.
 

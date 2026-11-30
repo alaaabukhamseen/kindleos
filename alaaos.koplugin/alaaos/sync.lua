@@ -88,8 +88,16 @@ local function download(cfg, f, dest)
     local code = request(cfg, "GET", U.file_url(cfg.server, f.shelf, f.name), { sink = ltn12.sink.file(handle), block = 30, total = 3600 })
     pcall(handle.close, handle)
     if code ~= 200 then
+        -- the website's own explanation was written into the temporary file: show it
+        local detail = ""
+        local pf = io.open(part, "rb")
+        if pf then
+            detail = (pf:read(160) or ""):gsub("%c+", " ")
+            pf:close()
+        end
         os.remove(part)
-        return false, type(code) == "number" and ("website answered " .. code) or tostring(code)
+        local what = type(code) == "number" and ("the website answered " .. code) or tostring(code)
+        return false, what .. (detail ~= "" and (": " .. detail) or "")
     end
     if lfs.attributes(part, "size") ~= f.size then
         os.remove(part)
