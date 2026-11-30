@@ -88,9 +88,15 @@ function Apply.apply_all(settings)
             elseif key == "night_mode" and G_reader_settings:isTrue("night_mode") == value then
                 r.unchanged[#r.unchanged + 1] = key
             else
-                local status = fn(value)
-                local bucket = status == "restart" and r.restart or status == "later" and r.later or r.applied
-                bucket[#bucket + 1] = key
+                local worked, status = pcall(fn, value)
+                if not worked then
+                    r.rejected[#r.rejected + 1] = { key = key, error = "could not be applied: " .. tostring(status) }
+                    status = nil
+                end
+                if status then
+                    local bucket = status == "restart" and r.restart or status == "later" and r.later or r.applied
+                    bucket[#bucket + 1] = key
+                end
             end
         end
     end

@@ -29,8 +29,10 @@ function Net.request(cfg, method, url, opts)
         req.source = ltn12.source.string(opts.body)
     end
     socketutil:set_timeout(opts.block or 30, opts.total or 60)
-    local code, resp_headers = socket.skip(1, http.request(req))
+    -- a thrown error must not leave the timeout set for every later request: turn it into an ordinary failure
+    local ok, code, resp_headers = pcall(function() return socket.skip(1, http.request(req)) end)
     socketutil:reset_timeout()
+    if not ok then code, resp_headers = "network error: " .. tostring(code), nil end
     return code, resp_headers, chunks
 end
 

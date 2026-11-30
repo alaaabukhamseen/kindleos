@@ -53,9 +53,9 @@ function Preview:init()
 end
 
 function Preview:onUse()
-    local ok = Wallpapers.use_single(self.picture)
+    local ok, why = Wallpapers.use_single(self.picture)
     self:onClose()
-    if ok then UI.open() end
+    if ok then UI.open() else UIManager:show(InfoMessage:new{ text = _("This picture could not be used: ") .. tostring(why) }) end
 end
 
 function Preview:onClose()

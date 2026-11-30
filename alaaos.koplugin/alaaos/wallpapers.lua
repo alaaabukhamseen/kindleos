@@ -85,9 +85,19 @@ function Wallpapers.use_single(name)
     remember_original()
     local cur = Wallpapers.current_dir()
     util.makePath(cur)
+    -- copy first (to a name that is not a picture), and only when it is complete replace the one in use
+    local tmp = cur .. "/" .. name .. ".part"
+    local err = ffiUtil.copyFile(src, tmp)
+    if err or lfs.attributes(tmp, "size") ~= lfs.attributes(src, "size") then
+        os.remove(tmp)
+        return false, "could not copy the picture (" .. tostring(err or "the Kindle may be full") .. ")"
+    end
     -- this folder is ours and only ever holds the one picture in use
     for _, old in ipairs(pictures_in(cur)) do os.remove(cur .. "/" .. old) end
-    ffiUtil.copyFile(src, cur .. "/" .. name)
+    if not os.rename(tmp, cur .. "/" .. name) then
+        os.remove(tmp)
+        return false, "could not put the picture in place"
+    end
     apply(cur, false)
     return true
 end

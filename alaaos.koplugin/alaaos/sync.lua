@@ -227,13 +227,16 @@ function Sync.run(progress)
     -- 2. settings and sleep screen, only when the website's choice changed since last time
     local s = store()
     if manifest.revision ~= cfg.revision then
+        local failed_before = #r.failed -- (file problems are counted before this point)
         local a = Apply.apply_all(manifest.settings)
         r.applied, r.later, r.restart_needed = a.applied, a.later, a.restart
         for _, rej in ipairs(a.rejected) do r.failed[#r.failed + 1] = { name = rej.key, error = rej.error } end
         local text, werr = apply_wallpaper(manifest.wallpaper)
         r.wallpaper = text
         if werr then r.failed[#r.failed + 1] = { name = "sleep screen", error = werr } end
-        if #r.failed == 0 then -- remember it only when everything worked; otherwise try again next time
+        -- remember it when the settings and sleep screen worked. A file that failed to download must not make the
+        -- website's settings be applied again (and undo your changes) on every later sync.
+        if #r.failed == failed_before then
             s:saveSetting("revision", manifest.revision)
         end
     end

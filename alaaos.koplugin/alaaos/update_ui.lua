@@ -48,7 +48,7 @@ function UI.check()
         local r = Update.check()
         UIManager:close(msg)
         if r.error then return say(r.error) end
-        if r.state == "none" then return say(_("No update is ready on your website.")) end
+        if r.state == "none" then return say(_("No update is available yet.")) end
         if r.state == "same" then return say(string.format(_("You have the latest version (%s)."), Update.version())) end
         if r.state == "older" then
             return say(string.format(_("Your website has an older version (%s) than the one you have (%s). Nothing to do."), r.info.version, Update.version()))

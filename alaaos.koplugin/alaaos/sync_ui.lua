@@ -70,10 +70,14 @@ function UI.run(opts)
         UIManager:forceRePaint()
     end
     say(_("Syncing with your website..."))
-    local result = Sync.run(function(p)
+    local ran, result = pcall(Sync.run, function(p)
         if p.stage == "file" then say(string.format(_("Downloading %d of %d:\n%s"), p.i, p.n, p.name)) end
     end)
     if shown then UIManager:close(shown) end
+    if not ran then -- never leave "Syncing..." on screen after an unexpected error
+        result = { ok = false, error = "Something unexpected went wrong: " .. tostring(result),
+            downloaded = {}, skipped = {}, failed = {}, applied = {}, later = {}, restart_needed = {}, notes = {} }
+    end
 
     if opts.after then pcall(opts.after, result) end
     local needs_attention = result.error or #result.failed > 0 or #result.restart_needed > 0
