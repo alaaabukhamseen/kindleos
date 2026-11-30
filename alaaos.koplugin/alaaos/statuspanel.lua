@@ -30,12 +30,8 @@ function Panel.lines(now)
     out.time = os.date("%H:%M", now)
     out.date = os.date("%A, %d %B %Y", now)
     local battery = "?"
-    pcall(function()
-        local pd = Device:getPowerDevice()
-        local cap = pd:getCapacity()
-        battery = cap .. "%"
-        if pd:isCharging() then battery = battery .. " " .. _("(charging)") end
-    end)
+    local b = require("alaaos.power").read()
+    if b then battery = b.percent .. "%" .. (b.charging and (" " .. _("(charging)")) or "") end
     out.battery = _("Battery: ") .. battery
     local wifi = _("unknown")
     pcall(function()
@@ -98,14 +94,16 @@ function Panel:init()
     local function text(t, size, bold)
         return TextWidget:new{ text = t, face = Font:getFace("cfont", size), bold = bold, max_width = sw - 2 * pad }
     end
+    self.w_time, self.w_date = text(L.time, 64, true), text(L.date, 28)
+    self.w_status, self.w_storage = text(L.battery .. "      " .. L.wifi, 26), text(L.storage, 26)
     local body = VerticalGroup:new{
         align = "center",
         VerticalSpan:new{ width = pad },
-        text(L.time, 64, true),
-        text(L.date, 28),
+        self.w_time,
+        self.w_date,
         VerticalSpan:new{ width = pad },
-        text(L.battery .. "      " .. L.wifi, 26),
-        text(L.storage, 26),
+        self.w_status,
+        self.w_storage,
         VerticalSpan:new{ width = pad },
     }
     -- brightness row, only on devices with a front light
@@ -151,7 +149,29 @@ function Panel:onTap(arg, ges)
     return self:close()
 end
 
+--- Read everything again (the clock moves, the battery changes) and redraw.
+function Panel:update()
+    local L = Panel.lines()
+    self.w_time:setText(L.time)
+    self.w_date:setText(L.date)
+    self.w_status:setText(L.battery .. "      " .. L.wifi)
+    self.w_storage:setText(L.storage)
+    UIManager:setDirty(self, "ui")
+end
+
+--- While the panel is open it refreshes itself every 20 seconds.
+function Panel:scheduleUpdate()
+    self._tick = function()
+        if self.closed then return end
+        self:update()
+        UIManager:scheduleIn(20, self._tick)
+    end
+    UIManager:scheduleIn(20, self._tick)
+end
+
 function Panel:close()
+    self.closed = true
+    if self._tick then UIManager:unschedule(self._tick) end
     UIManager:close(self)
     UIManager:setDirty("all", "ui")
     return true
@@ -174,7 +194,9 @@ end
 function Panel.show()
     local Existing = UIManager:getTopmostVisibleWidget()
     if Existing and Existing.name == "alaaos_status_panel" then return end
-    UIManager:show(Panel:new{})
+    local panel = Panel:new{}
+    UIManager:show(panel)
+    panel:scheduleUpdate()
 end
 
 return Panel

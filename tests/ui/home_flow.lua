@@ -51,6 +51,8 @@ H.step(0.5, function()
     local L = require("alaaos.statuspanel").lines()
     H.check("it shows the time, date and battery", L.time:match("^%d%d:%d%d$") ~= nil and #L.date > 5 and L.battery:find("Battery", 1, true) ~= nil, true)
     H.shot("73_status_panel")
+    top:update() -- the panel refreshes itself while open: re-reading must work
+    H.check("the open panel can refresh itself", top.w_time.text:match("^%d%d:%d%d$") ~= nil, true)
     local SP = require("alaaos.statuspanel")
     -- brightness: a fake power device records what the buttons would do
     local fake = { fl_min = 0, fl_max = 24, level = 10, on = true,

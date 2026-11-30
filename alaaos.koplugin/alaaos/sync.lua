@@ -160,7 +160,8 @@ local function send_report(cfg, r)
         restart_needed = r.restart_needed,
     }
     pcall(function() body.koreader = require("version"):getShortVersion() end)
-    pcall(function() body.battery = Device:getPowerDevice():getCapacity() end)
+    local battery = require("alaaos.power").read()
+    if battery then body.battery = battery.percent end
     pcall(function()
         local u = util.diskUsage(Sync.library_dir():match("^(.*)/[^/]*$") or "/")
         if u.available then body.free_mb = u.available / 1048576 end
