@@ -109,7 +109,7 @@ def main(argv=None):
     elif a.cmd == "sign":
         out, doc = sign(a.zip, a.notes, a.force)
         print(f"Signed: {out}  (version {doc['version']}, {doc['size']} bytes)")
-        print("Upload BOTH files to your website's Updates tab:", Path(a.zip).name, "and", out.name)
+        print("Tip: ./publish_update.sh does the build, this signing and the GitHub release for you in one command.")
     else:
         ap.print_help()
 
