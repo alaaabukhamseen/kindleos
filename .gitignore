@@ -1,0 +1,8 @@
+/dev
+dist/
+tests/ui/out/
+tests/ui/screenshots/
+wallpapers/
+__pycache__/
+*.pyc
+.claude/
