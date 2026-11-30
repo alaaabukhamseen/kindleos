@@ -54,6 +54,8 @@ function Notes.merge(a, b, now)
         for __, raw in ipairs(list) do
             local n = Notes.clean(raw)
             if n then
+                -- a date far in the future must not make a note impossible to ever change again (same rule as the website)
+                n.updated = math.min(n.updated, now + 24 * 3600)
                 local old = by_id[n.id]
                 if not old or n.updated > old.updated or (n.updated == old.updated and n.deleted and not old.deleted) then by_id[n.id] = n end
             end
