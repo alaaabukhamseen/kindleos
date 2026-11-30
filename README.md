@@ -8,7 +8,7 @@ your Kindle home screen. Tap it and you get:
 - **Games**: Chess against the computer (Easy, Medium, Hard) or with a friend: two players, pass the Kindle.
 - **Wallpapers**: your own pictures as the sleep screen.
 - **My library**: your own simple library, not KOReader's file browser. Shelves for **Books**, **Manga and comics** (what the sync downloaded) and **Apps** (games). Tap a title and it opens; leave the book and you are back in your library. The last row, *KOReader file browser*, is there if you ever want all files.
-- **Status panel**: swipe down from the top (or up from the bottom) on Alaa OS screens for the time, date, battery, Wi-Fi and free space.
+- **Status panel**: swipe down from the top (or up from the bottom) on Alaa OS screens for the time, date, battery, Wi-Fi, free space and the brightness (-, +, On/Off).
 - **Update**: updates Alaa OS itself, but **only when you press it**. Alaa OS never checks for or installs updates on its own.
 
 No internet is needed for chess or wallpapers, and no engine file for chess.

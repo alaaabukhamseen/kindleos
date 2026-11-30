@@ -51,8 +51,42 @@ H.step(0.5, function()
     local L = require("alaaos.statuspanel").lines()
     H.check("it shows the time, date and battery", L.time:match("^%d%d:%d%d$") ~= nil and #L.date > 5 and L.battery:find("Battery", 1, true) ~= nil, true)
     H.shot("73_status_panel")
+    local SP = require("alaaos.statuspanel")
+    -- brightness: a fake power device records what the buttons would do
+    local fake = { fl_min = 0, fl_max = 24, level = 10, on = true,
+        frontlightIntensity = function(s) return s.level end, isFrontlightOn = function(s) return s.on end,
+        setIntensity = function(s, v) s.level = v end, toggleFrontlight = function(s) s.on = not s.on end }
+    local Device = require("device")
+    local real_has = Device.hasFrontlight
+    Device.hasFrontlight = function() return true end -- (the desktop test device has none)
+    local st = SP.light_state(fake)
+    H.check("brightness state is read", st and st.level == 10 and st.max == 24, true)
+    H.check("plus raises the brightness by a step", SP.change_light(1, fake), 12)
+    H.check("minus lowers it again", SP.change_light(-1, fake), 10)
+    fake.level = 23; H.check("it never goes above the maximum", SP.change_light(1, fake), 24)
+    fake.level = 1; H.check("it never goes below the minimum", SP.change_light(-1, fake), 0)
+    SP.toggle_light(fake); H.check("on/off toggles the light", fake.on, false)
+    local with_light = SP:new{}
+    H.check("the panel shows brightness controls on a device with a front light", with_light.light_row ~= nil, true)
+    UIManager:show(with_light)
+    H.shot("74_status_panel_brightness")
+    -- a real finger tap on the + button must reach the button (and not just close the panel)
+    local pd = Device:getPowerDevice()
+    local real_change, plus_calls = SP.change_light, 0
+    SP.change_light = function(d, p) plus_calls = plus_calls + (d == 1 and 1 or 0); return real_change(d, p) end -- (the desktop power device cannot hold a value)
+    local pb = with_light.light_row[3].dimen
+    UIManager:sendEvent(require("ui/event"):new("Gesture", { ges = "tap", pos = require("ui/geometry"):new{ x = pb.x + pb.w / 2, y = pb.y + pb.h / 2, w = 0, h = 0 } }))
+    H.after_plus = function()
+        H.check("tapping + reaches the + button", plus_calls, 1)
+        H.check("and the panel stays open", H.find("alaaos_status_panel") ~= nil, true)
+        SP.change_light = real_change
+        UIManager:close(with_light)
+    
+    end
+    Device.hasFrontlight = real_has
     if top and top.name == "alaaos_status_panel" then top:onTap() end
 end)
+H.step(0.5, function() H.after_plus() end)
 H.step(0.4, function()
     local top = UIManager:getTopmostVisibleWidget()
     H.check("a tap closes the status panel", top and top.name ~= "alaaos_status_panel", true)
