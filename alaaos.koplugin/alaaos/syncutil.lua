@@ -88,6 +88,22 @@ function U.validate_setting(def, v)
     return false, "unknown kind of setting"
 end
 
+--- "5 min ago", "2 h ago" ... from a number of seconds.
+function U.ago(seconds)
+    if type(seconds) ~= "number" or seconds < 0 then return "just now" end
+    if seconds < 60 then return "just now" end
+    if seconds < 3600 then return string.format("%d min ago", math.floor(seconds / 60)) end
+    if seconds < 86400 then return string.format("%d h ago", math.floor(seconds / 3600)) end
+    local days = math.floor(seconds / 86400)
+    return string.format("%d day%s ago", days, days == 1 and "" or "s")
+end
+
+--- "https://my-site.vercel.app" -> "my-site.vercel.app"
+function U.host_of(server)
+    if type(server) ~= "string" then return nil end
+    return (server:gsub("^https?://", ""))
+end
+
 --- Plain-language summary of a sync result, one line per item.
 function U.summary_lines(r)
     local lines = {}

@@ -20,7 +20,17 @@ function UI.status_text()
     return table.concat(lines, "\n")
 end
 
-function UI.setup()
+--- One short line for the home screen.
+function UI.home_status()
+    local c = Sync.config()
+    if not Sync.is_configured() then return _("Not connected to a website yet.") end
+    local line = _("Connected to ") .. (U.host_of(c.server) or "?")
+    if c.last_time then line = line .. "  -  " .. _("synced ") .. U.ago(os.time() - c.last_time) end
+    return line
+end
+
+--- on_saved: what to do after the login is saved (default: show the connection menu).
+function UI.setup(on_saved)
     local c = Sync.config()
     local dialog
     dialog = MultiInputDialog:new{
@@ -39,7 +49,7 @@ function UI.setup()
                     return
                 end
                 UIManager:close(dialog)
-                UI.open()
+                if on_saved then on_saved() else UI.open() end
             end },
         } },
     }
@@ -48,6 +58,7 @@ function UI.setup()
 end
 
 --- Run a sync with on-screen progress. opts.silent: no messages unless something needs attention.
+--- opts.after: called when it is finished (to refresh the screen).
 function UI.run(opts)
     opts = opts or {}
     local shown
@@ -64,6 +75,7 @@ function UI.run(opts)
     end)
     if shown then UIManager:close(shown) end
 
+    if opts.after then pcall(opts.after, result) end
     local needs_attention = result.error or #result.failed > 0 or #result.restart_needed > 0
     if opts.silent and not needs_attention then
         if #result.downloaded > 0 then
@@ -84,19 +96,22 @@ function UI.run(opts)
     return result
 end
 
-function UI.sync_now()
-    if not Sync.is_configured() then return UI.setup() end
-    NetworkMgr:runWhenOnline(function() UI.run() end)
+--- One tap: sync now. If no website is connected yet, ask for it first and then sync.
+function UI.sync_now(after)
+    if not Sync.is_configured() then
+        return UI.setup(function() UI.sync_now(after) end)
+    end
+    NetworkMgr:runWhenOnline(function() UI.run({ after = after }) end)
 end
 
 function UI.open()
     local dialog
     dialog = ButtonDialog:new{
-        title = _("Sync with my website") .. "\n" .. UI.status_text(),
+        title = _("Website connection") .. "\n" .. UI.status_text(),
         title_align = "center",
         buttons = {
             { { text = _("Sync now"), callback = function() UIManager:close(dialog); UI.sync_now() end } },
-            { { text = _("Set up (address and password)"), callback = function() UIManager:close(dialog); UI.setup() end } },
+            { { text = _("Change website or password"), callback = function() UIManager:close(dialog); UI.setup() end } },
             { { text = _("What happened last time"), callback = function()
                 UIManager:close(dialog)
                 local c = Sync.config()

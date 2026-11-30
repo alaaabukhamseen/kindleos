@@ -103,6 +103,19 @@ check("choice missing", (U.validate_setting(choice, 99)), false)
 check("choice table", (U.validate_setting(choice, {})), false)
 check("unknown kind", (U.validate_setting({ type = "file" }, "x")), false)
 
+-- time and host helpers ---------------------------------------------------------------------
+check("ago just now", U.ago(5), "just now")
+check("ago minutes", U.ago(300), "5 min ago")
+check("ago one hour", U.ago(3700), "1 h ago")
+check("ago hours", U.ago(7300), "2 h ago")
+check("ago one day", U.ago(90000), "1 day ago")
+check("ago days", U.ago(3 * 86400 + 5), "3 days ago")
+check("ago negative", U.ago(-50), "just now")
+check("ago nil", U.ago(nil), "just now")
+check("host", U.host_of("https://my-site.vercel.app"), "my-site.vercel.app")
+check("host with port", U.host_of("http://127.0.0.1:3000"), "127.0.0.1:3000")
+check("host nil", U.host_of(nil), nil)
+
 -- summary ------------------------------------------------------------------------------------
 local base = { downloaded = {}, skipped = {}, failed = {}, applied = {}, later = {}, restart_needed = {} }
 check("error line", U.summary_lines({ error = "Wrong password." })[1], "Wrong password.")

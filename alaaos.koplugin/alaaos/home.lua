@@ -8,6 +8,8 @@ local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Size = require("ui/size")
 local Games = require("alaaos.games")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
 local Geom = require("ui/geometry")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local TextWidget = require("ui/widget/textwidget")
@@ -38,11 +40,13 @@ function Home:init()
         show_parent = self,
     }
 
-    local tagline = TextWidget:new{
-        text = _("Games, books and your own tools."),
+    -- one line that tells the truth about the website connection (centred again every time its text changes)
+    self.status = TextWidget:new{
+        text = require("alaaos.sync_ui").home_status(),
         face = Font:getFace("cfont", 22),
         max_width = sw - 2 * pad,
     }
+    local status_box = CenterContainer:new{ dimen = Geom:new{ w = sw, h = self.status:getSize().h }, self.status }
 
     -- big bordered buttons: easy to hit on an e-ink touch screen
     local function big_button(text, callback)
@@ -57,9 +61,13 @@ function Home:init()
             show_parent = self,
         }
     end
+    -- the first button follows the connection: "Connect to my website" until you did it once, then simply "Sync now"
+    self.sync_button = big_button(self:syncLabel(), function()
+        require("alaaos.sync_ui").sync_now(function() self:refreshStatus() end)
+    end)
     self.buttons = VerticalGroup:new{
         align = "center",
-        big_button(_("Sync with my website"), function() require("alaaos.sync_ui").open() end),
+        self.sync_button,
         VerticalSpan:new{ width = pad * 2 },
         big_button(_("Games"), function() self:openGames() end),
         VerticalSpan:new{ width = pad * 2 },
@@ -67,12 +75,23 @@ function Home:init()
         VerticalSpan:new{ width = pad * 2 },
         big_button(_("My library"), function() self:onClose() end),
         VerticalSpan:new{ width = pad * 2 },
-        Button:new{
-            text = string.format(_("Alaa OS %s  -  Update"), require("alaaos.version")),
-            bordersize = 0,
-            text_font_size = 24,
-            callback = function() require("alaaos.update_ui").open() end,
-            show_parent = self,
+        HorizontalGroup:new{
+            align = "center",
+            Button:new{
+                text = _("Website connection"),
+                bordersize = 0,
+                text_font_size = 24,
+                callback = function() require("alaaos.sync_ui").open() end,
+                show_parent = self,
+            },
+            HorizontalSpan:new{ width = pad * 2 },
+            Button:new{
+                text = string.format(_("Alaa OS %s  -  Update"), require("alaaos.version")),
+                bordersize = 0,
+                text_font_size = 24,
+                callback = function() require("alaaos.update_ui").open() end,
+                show_parent = self,
+            },
         },
     }
 
@@ -87,11 +106,22 @@ function Home:init()
             align = "center",
             title,
             VerticalSpan:new{ width = pad * 2 },
-            tagline,
+            status_box,
             VerticalSpan:new{ width = pad * 3 },
             self.buttons,
         },
     }
+end
+
+function Home:syncLabel()
+    return require("alaaos.sync").is_configured() and _("Sync now") or _("Connect to my website")
+end
+
+--- Update the status line and the first button after something changed (a sync, a new login).
+function Home:refreshStatus()
+    self.status:setText(require("alaaos.sync_ui").home_status())
+    self.sync_button:setText(self:syncLabel(), self.sync_button.width)
+    UIManager:setDirty(self, "ui")
 end
 
 function Home:openGames()

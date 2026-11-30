@@ -42,7 +42,8 @@ function Sync.is_configured()
     return type(c.server) == "string" and type(c.password) == "string" and c.password ~= ""
 end
 
---- Save the address and password. Returns true, or false + message.
+--- Save the address and password, then read them back from disk (like the next start will) to be sure they stuck.
+--- Returns true, or false + message.
 function Sync.set_credentials(address, password)
     local server, err = U.normalize_server(address)
     if not server then return false, err end
@@ -52,7 +53,16 @@ function Sync.set_credentials(address, password)
     s:saveSetting("server", server)
     s:saveSetting("password", password)
     if changed then s:delSetting("revision") end -- a different website: apply its settings from scratch
-    s:flush()
+    local flushed = pcall(s.flush, s)
+    local back = store()
+    if not flushed or back:readSetting("server") ~= server or back:readSetting("password") ~= password then
+        return false, "I could not save your login on this Kindle (" .. DataStorage:getSettingsDir() .. "). Is the Kindle's storage full?"
+    end
+    -- once connected, syncing when Alaa OS opens is on unless you switch it off (website > Settings)
+    if G_reader_settings:hasNot("alaaos_auto_sync") then
+        G_reader_settings:saveSetting("alaaos_auto_sync", true)
+        G_reader_settings:flush()
+    end
     return true
 end
 

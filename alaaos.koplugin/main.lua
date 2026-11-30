@@ -40,14 +40,17 @@ end
 
 function AlaaOS:openHome()
     local Home = require("alaaos.home")
-    UIManager:show(Home:new{})
-    -- optional: sync by itself when Alaa OS opens, but only if Wi-Fi is already on
-    if G_reader_settings:isTrue("alaaos_auto_sync") then
+    local home = Home:new{}
+    UIManager:show(home)
+    -- once connected, sync by itself when Alaa OS opens (unless switched off), but only if Wi-Fi is already on
+    if G_reader_settings:nilOrTrue("alaaos_auto_sync") then
         UIManager:scheduleIn(1.5, function()
             local Sync = require("alaaos.sync")
             local NetworkMgr = require("ui/network/manager")
             local ok, online = pcall(function() return NetworkMgr:isOnline() end)
-            if Sync.is_configured() and ok and online then require("alaaos.sync_ui").run({ silent = true }) end
+            if Sync.is_configured() and ok and online then
+                require("alaaos.sync_ui").run({ silent = true, after = function() pcall(home.refreshStatus, home) end })
+            end
         end)
     end
 end

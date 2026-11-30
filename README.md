@@ -3,7 +3,7 @@
 A home screen and tools for a jailbroken Kindle (Paperwhite 4), running inside KOReader. It adds a book called **Alaa OS** to
 your Kindle home screen. Tap it and you get:
 
-- **Sync with my website**: pulls new wallpapers and books and applies the settings you chose on your control website
+- **Sync now** (or **Connect to my website** the first time): connect once and it stays connected. The home screen always says whether you are connected and when it last synced, and Alaa OS syncs by itself each time it opens (if Wi-Fi is already on). It pulls new wallpapers and books and applies the settings you chose on your control website
   (repository **kindleos**, the website for this project). No cable and no SSH after the first install.
 - **Games**: Chess against the computer (Easy, Medium, Hard) or with a friend: two players, pass the Kindle.
 - **Wallpapers**: your own pictures as the sleep screen.
@@ -40,7 +40,7 @@ Turn Wi-Fi SSH off in Jobman afterwards; after this one install you do not need 
 
 ## Updates (only when you press Update)
 
-Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.1 - Update** at the bottom of the home screen, then **Check for an update**.
+Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.2 - Update** at the bottom of the home screen, then **Check for an update**.
 The Kindle looks at the newest **GitHub release of this repository** (no website, no setup, no password). If a newer version is
 there, you are asked "Update now?"; only if you say yes does anything change.
 
