@@ -1,0 +1,210 @@
+local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local UIManager = require("ui/uimanager")
+local DataStorage = require("datastorage")
+local lfs = require("libs/libkoreader-lfs")
+local Sync = require("alaaos.sync")
+local Update = require("alaaos.update")
+local UpdateUI = require("alaaos.update_ui")
+
+local site, device_pw = os.getenv("ALAAOS_SITE"), os.getenv("ALAAOS_DEVICE_PW")
+local data = os.getenv("ALAAOS_SITE_DATA")
+local key_file, publisher, plugin_src = os.getenv("ALAAOS_TEST_KEY_FILE"), os.getenv("ALAAOS_PUBLISH"), os.getenv("ALAAOS_PLUGIN_SRC")
+local plugin = Update.plugin_dir()
+
+local function exists(path) return lfs.attributes(path, "mode") ~= nil end
+local function read(path) local f = io.open(path, "rb"); if not f then return nil end local t = f:read("*a"); f:close(); return t end
+local function sh(cmd) local ok = os.execute(cmd); return ok == true or ok == 0 end
+local function tree_hash(dir)
+    local p = io.popen("cd '" .. dir .. "' && find . -type f -print0 | sort -z | xargs -0 md5sum | md5sum")
+    local out = p:read("*a"); p:close(); return out
+end
+local function publish(variant)
+    return sh(string.format("python3 -I '%s' %s '%s' '%s' '%s' >/dev/null", publisher, variant, data, plugin_src, key_file))
+end
+local function installed_version(dir)
+    local f = loadfile(dir .. "/alaaos/version.lua"); if not f then return nil end
+    setfenv(f, {}); return f()
+end
+local function request_log() return read(data .. "/server.log") or "" end
+local function count(text, needle) local n = 0 for _ in text:gmatch(needle) do n = n + 1 end return n end
+local before
+
+H.step(0.5, function()
+    H.dismiss_popups()
+    H.check("the plugin is a real copy, not a link", lfs.symlinkattributes(plugin, "mode"), "directory")
+    H.check("installed version", Update.version(), "0.2.0")
+    H.check("no previous version saved yet", Update.backup_version(), nil)
+    H.check("no key on the Kindle yet", Update.key(), nil)
+    H.check("update check needs Sync set up first", (Update.check().error or ""):find("Set up Sync first") ~= nil, true)
+    before = tree_hash(plugin)
+    -- Nothing may ever look for updates by itself: set up sync, sync, open the home screen
+    H.check("set up sync", (Sync.set_credentials(site, device_pw)), true)
+    local r = Sync.run()
+    H.check("a normal sync works", r.ok, true)
+    local Home = require("alaaos.home")
+    UIManager:show(Home:new{})
+end)
+
+H.step(0.6, function()
+    H.dismiss_popups()
+    H.shot("50_home_with_update_line")
+    local log = request_log()
+    H.check("sync and the home screen asked the website about updates 0 times", count(log, "api/update"), 0)
+    H.check("sync did ask for its manifest (the log works)", count(log, "api/sync/manifest") >= 1, true)
+    H.check("plugin files unchanged by a sync", tree_hash(plugin), before)
+    UIManager:close(UIManager:getTopmostVisibleWidget())
+end)
+
+H.step(0.2, function()
+    -- no key on the Kindle: refuse, even for a perfectly good update
+    H.check("publish a good update", publish("good"), true)
+    local r = Update.check()
+    H.check("an update is found", r.state, "newer")
+    H.check("it is the published version", r.info.version, "99.0.0")
+    local ok, err = Update.install(r.info)
+    H.check("without a key nothing installs", ok, false)
+    H.check("the reason mentions the key", (err or ""):find("no update key") ~= nil, true)
+    H.check("plugin untouched", tree_hash(plugin), before)
+    -- now put the key on the Kindle (what install_to_kindle.sh does)
+    local f = io.open(Update.key_path(), "wb"); f:write(read(key_file)); f:close()
+    H.check("key is found", Update.key() ~= nil, true)
+end)
+
+local bad = {
+    { "wrongkey", "not signed with your key" },
+    { "badmac", "not signed with your key" },
+    { "tampered", "does not match the signed update" },
+    { "evilpath", "refused" },
+    { "absolute", "refused" },
+    { "symlink", "refused" },
+    { "badsyntax", "broken file" },
+    { "lyingversion", "says it is not" },
+    { "missingfile", "missing alaaos/home.lua" },
+}
+for _, case in ipairs(bad) do
+    H.step(0.1, function()
+        H.check("publish " .. case[1], publish(case[1]), true)
+        local r = Update.check()
+        H.check(case[1] .. ": the website offers it", r.state, "newer")
+        local ok, err = Update.install(r.info)
+        H.check(case[1] .. ": refused", ok, false)
+        H.check(case[1] .. ": reason is '" .. case[2] .. "'", (err or ""):find(case[2], 1, true) ~= nil, true)
+        if not (err or ""):find(case[2], 1, true) then H.log("info: got: " .. tostring(err)) end
+        H.check(case[1] .. ": plugin folder unchanged", tree_hash(plugin), before)
+        H.check(case[1] .. ": no half-installed folders", exists(plugin .. ".new") or exists(plugin .. ".old"), false)
+        H.check(case[1] .. ": nothing written outside", exists("/tmp/alaaos_update_probe"), false)
+        H.check(case[1] .. ": no leftover download", exists(DataStorage:getDataDir() .. "/alaaos/update/alaaos-99.0.0.zip.part")
+            or exists(DataStorage:getDataDir() .. "/alaaos/update/alaaos-99.0.0.zip"), false)
+    end)
+end
+
+H.step(0.1, function()
+    -- same or older versions are never installed
+    publish("same")
+    local r = Update.check()
+    H.check("same version is recognised", r.state, "same")
+    local ok, err = Update.install(r.info)
+    H.check("same version is not installed", ok, false)
+    H.check("because it is not newer", (err or ""):find("not newer") ~= nil, true)
+    publish("older")
+    r = Update.check()
+    H.check("older version is recognised", r.state, "older")
+    ok = Update.install(r.info)
+    H.check("older version (downgrade) is not installed", ok, false)
+    H.check("still untouched", tree_hash(plugin), before)
+    -- nothing published at all
+    sh("rm -rf '" .. data .. "/updates'")
+    H.check("no update when nothing is published", Update.check().state, "none")
+    H.check("a wrong password is explained", (function()
+        local c = Sync.config(); Sync.set_credentials(site, "wrong-password-xx")
+        local e = Update.check().error; Sync.set_credentials(site, device_pw); return (e or ""):find("Wrong password") ~= nil end)(), true)
+    -- the user's own data must survive an update
+    sh("mkdir -p '" .. DataStorage:getSettingsDir() .. "' '" .. DataStorage:getDataDir() .. "/alaaos/wallpapers'")
+    local f = io.open(DataStorage:getSettingsDir() .. "/alaaos_chess.lua", "wb"); f:write("saved-game"); f:close()
+    f = io.open(DataStorage:getDataDir() .. "/alaaos/wallpapers/mine.png", "wb"); f:write("my-wallpaper"); f:close()
+end)
+
+-- the good update, through the real screens
+H.step(0.2, function()
+    publish("good")
+    UpdateUI.open()
+end)
+H.step(0.5, function()
+    local d = UIManager:getTopmostVisibleWidget()
+    H.check("update dialog: check + close (no previous version yet)", #d.buttons, 2)
+    H.check("dialog says updates only install when you tap", tostring(d.title):find("only install when you tap") ~= nil, true)
+    H.shot("51_update_dialog")
+    UIManager:close(d)
+    d.buttons[1][1].callback() -- Check for an update
+end)
+H.step(1.0, function()
+    local c = UIManager:getTopmostVisibleWidget()
+    H.check("a question is asked before anything is installed", tostring(c.text):find("99.0.0") ~= nil and tostring(c.text):find("Update now%?") ~= nil, true)
+    H.check("the question shows the notes", tostring(c.text):find("test update %(good%)") ~= nil, true)
+    H.check("nothing installed while the question is open", installed_version(plugin), "0.2.0")
+    H.shot("52_update_question")
+    UIManager:close(c)
+    c.ok_callback() -- the user presses Update
+end)
+H.step(1.0, function()
+    H.check("installed: new version is in place", installed_version(plugin), "99.0.0")
+    H.check("new file from the update is there", read(plugin .. "/alaaos/marker.txt"), "new-version-marker\n")
+    H.check("the previous version is kept", installed_version(plugin .. ".old"), "0.2.0")
+    H.check("no staging folder left", exists(plugin .. ".new"), false)
+    H.check("no download left", exists(DataStorage:getDataDir() .. "/alaaos/update/alaaos-99.0.0.zip"), false)
+    H.check("saved game untouched", read(DataStorage:getSettingsDir() .. "/alaaos_chess.lua"), "saved-game")
+    H.check("wallpaper untouched", read(DataStorage:getDataDir() .. "/alaaos/wallpapers/mine.png"), "my-wallpaper")
+    H.check("the update key is untouched", Update.key() ~= nil, true)
+    local c = UIManager:getTopmostVisibleWidget()
+    H.check("a restart is offered", tostring(c.text):find("restart") ~= nil, true)
+    H.shot("53_restart_question")
+    UIManager:close(c) -- (not pressing Restart: the test goes on)
+    H.check("backup version is reported", Update.backup_version(), "0.2.0")
+    local log = request_log()
+    H.check("the website was asked about updates only because the buttons were pressed", count(log, "api/update/info") >= 10, true)
+end)
+H.step(0.2, function()
+    UpdateUI.open()
+end)
+H.step(0.4, function()
+    local d = UIManager:getTopmostVisibleWidget()
+    H.check("update dialog now offers going back", #d.buttons, 3)
+    H.check("the button names the version", d.buttons[2][1].text:find("0.2.0") ~= nil, true)
+    H.shot("54_update_dialog_with_back")
+    UIManager:close(d)
+    d.buttons[2][1].callback()
+end)
+H.step(0.4, function()
+    local c = UIManager:getTopmostVisibleWidget()
+    H.check("going back asks first", tostring(c.text):find("Go back to Alaa OS 0.2.0") ~= nil, true)
+    UIManager:close(c)
+    c.ok_callback()
+end)
+H.step(0.6, function()
+    H.check("rolled back to the old version", installed_version(plugin), "0.2.0")
+    H.check("the newer one is now the saved copy", installed_version(plugin .. ".old"), "99.0.0")
+    H.check("the old copy has no marker file", exists(plugin .. "/alaaos/marker.txt"), false)
+    UIManager:close(UIManager:getTopmostVisibleWidget())
+    H.check("going forward again works", (Update.rollback()), true)
+    H.check("back on 99.0.0", installed_version(plugin), "99.0.0")
+    H.check("saved copy is 0.2.0 again", installed_version(plugin .. ".old"), "0.2.0")
+    sh("rm -rf '" .. plugin .. ".old'")
+    local ok, err = Update.rollback()
+    H.check("no backup, no rollback", ok, false)
+    H.check("with a clear reason", (err or ""):find("no previous version") ~= nil, true)
+end)
+
+-- the real release process: make_release.sh + sign_update.py, installed over the previous update
+H.step(0.2, function()
+    H.check("publish a release built by the real scripts", publish("real"), true)
+    local r = Update.check()
+    H.check("real release is offered", r.state .. ":" .. tostring(r.info and r.info.version), "newer:99.1.0")
+    local ok, err = Update.install(r.info)
+    H.check("real release installs", ok, true)
+    if not ok then H.log("info: " .. tostring(err)) end
+    H.check("real release is in place", installed_version(plugin), "99.1.0")
+    H.check("the version before it is the saved copy", installed_version(plugin .. ".old"), "99.0.0")
+    H.check("the real release has the plugin files", exists(plugin .. "/main.lua") and exists(plugin .. "/alaaos/chess/ai.lua") and exists(plugin .. "/alaaos/update.lua"), true)
+    H.check("the release extras were not copied into the plugin", exists(plugin .. "/INSTALL.txt") or exists(plugin .. "/install_to_kindle.sh"), false)
+end)
+H.run()

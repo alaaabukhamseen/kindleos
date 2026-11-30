@@ -4,9 +4,9 @@
 cd "$(dirname "$0")" || exit 1
 status=0
 SITE=$(../find_site.sh)
-for t in chess_flow.lua chess_two_player.lua wallpapers_flow.lua sync_flow.lua; do
+for t in chess_flow.lua chess_two_player.lua wallpapers_flow.lua sync_flow.lua update_flow.lua; do
     echo "== $t"
-    if [ "$t" = sync_flow.lua ] && [ -z "$SITE" ]; then echo "skipped (website repo not found; set ALAAOS_SITE_DIR)"; continue; fi
+    if { [ "$t" = sync_flow.lua ] || [ "$t" = update_flow.lua ]; } && [ -z "$SITE" ]; then echo "skipped (website repo not found; set ALAAOS_SITE_DIR)"; continue; fi
     ./run_ui_test.sh "$t" > "/tmp/alaaos_ui_$t.log" 2>&1 && tail -1 "/tmp/alaaos_ui_$t.log" || { grep -v "^ok" "/tmp/alaaos_ui_$t.log"; status=1; }
     mkdir -p screenshots && cp out/*.png screenshots/ 2>/dev/null
 done

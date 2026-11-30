@@ -11,6 +11,9 @@ for t in tests/*_test.lua; do
     echo "== $t"
     "$LUAJIT" "$t" || status=1
 done
+echo "== version number is the same in VERSION and in the plugin"
+INSIDE=$(sed -n 's/^return "\(.*\)"$/\1/p' alaaos.koplugin/alaaos/version.lua)
+[ "$(cat VERSION)" = "$INSIDE" ] && echo "same ($INSIDE)" || { echo "DIFFERENT: VERSION=$(cat VERSION) plugin=$INSIDE"; status=1; }
 echo "== the list of settings is identical here and on the website"
 SITE=$(tests/find_site.sh)
 if [ -n "$SITE" ]; then
@@ -18,7 +21,9 @@ if [ -n "$SITE" ]; then
 else
     echo "skipped (website repo not found; set ALAAOS_SITE_DIR)"
 fi
-echo "== tests/wallpaper_tool_test.py"
-out=$(python3 -I tests/wallpaper_tool_test.py 2>&1) || status=1
-echo "$out" | tail -3
+for t in tests/wallpaper_tool_test.py tests/sign_update_test.py; do
+    echo "== $t"
+    out=$(python3 -I "$t" 2>&1) || status=1
+    echo "$out" | tail -3
+done
 exit $status

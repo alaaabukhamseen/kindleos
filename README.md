@@ -8,6 +8,7 @@ your Kindle home screen. Tap it and you get:
 - **Games**: Chess against the computer (Easy, Medium, Hard) or with a friend: two players, pass the Kindle.
 - **Wallpapers**: your own pictures as the sleep screen.
 - **My library**: back to KOReader's file browser.
+- **Update**: updates Alaa OS itself, but **only when you press it**. Alaa OS never checks for or installs updates on its own.
 
 No internet is needed for chess or wallpapers, and no engine file for chess.
 
@@ -29,11 +30,43 @@ No internet is needed for chess or wallpapers, and no engine file for chess.
 5. **Connect to your website** (once): **Sync with my website > Set up**, type the website address and the Kindle password.
    After this, everything is done from the website.
 
-Turn Wi-Fi SSH off in Jobman afterwards; you only need it to install or update.
+The installer also makes your **secret update key** on your computer (`~/.config/alaaos/update.key`) and copies it to the Kindle
+(`koreader/settings/alaaos_update.key`). Keep a backup of that file. An existing key on the Kindle is never replaced.
 
-**Update:** download the newer zip and run the installer again (it replaces the plugin files; your saved games, wallpapers and
-settings are not touched). **Remove:** delete `koreader/plugins/alaaos.koplugin` and `documents/AlaaOS.sh` on the Kindle (and
+Turn Wi-Fi SSH off in Jobman afterwards; after this one install you do not need SSH any more.
+
+**Remove:** delete `koreader/plugins/alaaos.koplugin` and `documents/AlaaOS.sh` on the Kindle (and
 `koreader/settings/alaaos_*.lua` for saved data).
+
+## Updates (only when you press Update)
+
+Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.2.0 - Update** at the bottom of the home screen, then **Check for an update**.
+If a newer version is waiting on your website, you are asked "Update now?"; only if you say yes does anything change.
+
+The update comes from **your website** (its **Updates** tab), not from GitHub, and it only installs if **all** of this holds:
+
+1. It is **signed with your secret key**, the one the installer put on the Kindle. The website never has the key, so even if your
+   website or GitHub account were hacked nobody could send your Kindle code it would accept.
+2. It is **newer** than the installed version (no downgrades).
+3. The download matches the signed **size and SHA-256**.
+4. Every path inside the zip stays inside the plugin folder (no `..`, no absolute paths, no links, limited size and file count).
+5. All the new Lua files **load** and the new version really is the version it claims.
+
+Then it is unpacked next to the old one and swapped in; the old version is kept as `alaaos.koplugin.old`. **Update > Go back to
+version X** switches back (and forward again). Your saved games, wallpapers and settings are never touched. KOReader then asks to
+restart to use the new version. If anything fails at any step, nothing on the Kindle has changed.
+
+**Publish an update** (on your computer, in this folder):
+
+```bash
+# 1. raise the number in VERSION and in alaaos.koplugin/alaaos/version.lua (they must match; make_release.sh checks)
+./make_release.sh                                                    # builds dist/alaaos-X.Y.Z.zip
+python3 tools/sign_update.py sign dist/alaaos-X.Y.Z.zip --notes "What is new"   # writes dist/alaaos-X.Y.Z.json
+```
+
+Then upload both files in your website's **Updates** tab, and tap **Update** on the Kindle when you want it. If you lose the key you can
+still reinstall once with `install_to_kindle.sh` (SSH), which makes a new one. Changes to the launcher book (`AlaaOS.sh`) or the
+installer are not part of an update; only the plugin is.
 
 ## How it starts
 
@@ -51,11 +84,12 @@ alaaos.koplugin/        the plugin (copied to koreader/plugins/ on the Kindle)
   alaaos/games.lua      list of games  <- add new games here
   alaaos/chess/         rules.lua, game.lua, ai.lua (plain Lua), boardwidget.lua, screen.lua
   alaaos/wallpapers.lua, wallpapers_ui.lua    sleep-screen wallpapers
-  alaaos/sync.lua, sync_ui.lua, syncutil.lua, settings_apply.lua, settings_schema.json    sync with the website
+  alaaos/sync.lua, sync_ui.lua, syncutil.lua, net.lua, settings_apply.lua, settings_schema.json    sync with the website
+  alaaos/update.lua, update_ui.lua, updatecore.lua, version.lua    the Update button (signed, checked, with a way back)
 launcher/AlaaOS.sh      the "Alaa OS" book
 install_to_kindle.sh    copies the plugin and the book to the Kindle over Wi-Fi SSH (asks first, only adds)
 make_release.sh         builds dist/alaaos-<version>.zip (what the Releases page offers)
-tools/                  PC tools: make_wallpaper.py, send_wallpaper.sh, get_test_koreader.sh
+tools/                  PC tools: make_wallpaper.py, send_wallpaper.sh, sign_update.py, get_test_koreader.sh
 tests/                  unit tests + headless KOReader tests
 ```
 
@@ -90,11 +124,13 @@ KOReader desktop is only used to run the tests on a computer (it never goes on t
 
 ```bash
 tools/get_test_koreader.sh   # downloads KOReader desktop v2026.07.1 into dev/, checks its SHA-256
-./run_tests.sh               # rules (perft), game, computer, sync safety checks (218 checks) + wallpaper tool (13 tests)
-tests/ui/run_all.sh          # chess, two-player chess, wallpapers, and a full sync in a headless KOReader
+./run_tests.sh               # rules, game, computer, sync and update safety checks (308 checks) + wallpaper tool and signing tests (24)
+tests/ui/run_all.sh          # chess, two-player chess, wallpapers, a full sync, and the update flow in a headless KOReader
 ```
 
-The full-sync test needs the website repository next to this one (`../kindleos`) or `ALAAOS_SITE_DIR=/path/to/it`; it also runs a
+The update test publishes one good update, a release built by the real scripts, and a dozen bad ones (wrong key, altered download,
+path tricks, links, broken code, lying version, missing files, downgrades) and checks that every bad one is refused with the installed
+plugin left byte for byte unchanged. The sync and update tests need the website repository next to this one (`../kindleos`) or `ALAAOS_SITE_DIR=/path/to/it`; it also runs a
 deliberately malicious website to prove the Kindle refuses path tricks, forbidden shelves, fake sizes and unknown settings.
 `run_tests.sh` also checks that the list of settings here is identical to the website's copy.
 

@@ -66,6 +66,14 @@ function Home:init()
         big_button(_("Wallpapers"), function() require("alaaos.wallpapers_ui").open() end),
         VerticalSpan:new{ width = pad * 2 },
         big_button(_("My library"), function() self:onClose() end),
+        VerticalSpan:new{ width = pad * 2 },
+        Button:new{
+            text = string.format(_("Alaa OS %s  -  Update"), require("alaaos.version")),
+            bordersize = 0,
+            text_font_size = 24,
+            callback = function() require("alaaos.update_ui").open() end,
+            show_parent = self,
+        },
     }
 
     self[1] = FrameContainer:new{

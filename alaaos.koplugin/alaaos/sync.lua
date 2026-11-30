@@ -11,14 +11,12 @@ local Device = require("device")
 local JSON = require("json")
 local LuaSettings = require("luasettings")
 local Apply = require("alaaos.settings_apply")
+local Net = require("alaaos.net")
 local U = require("alaaos.syncutil")
 local Wallpapers = require("alaaos.wallpapers")
-local http = require("socket.http")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 local ltn12 = require("ltn12")
-local socket = require("socket")
-local socketutil = require("socketutil")
 local util = require("util")
 
 local Sync = {}
@@ -74,36 +72,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- network
 -- ---------------------------------------------------------------------------------------------
-local function request(cfg, method, url, opts)
-    opts = opts or {}
-    local chunks = {}
-    local headers = { ["Accept-Encoding"] = "identity" }
-    local req = {
-        url = url,
-        method = method,
-        headers = headers,
-        user = U.USER,
-        password = cfg.password,
-        sink = opts.sink or ltn12.sink.table(chunks),
-    }
-    if opts.body then
-        headers["Content-Type"] = "application/json"
-        headers["Content-Length"] = tostring(#opts.body)
-        req.source = ltn12.source.string(opts.body)
-    end
-    socketutil:set_timeout(opts.block or 30, opts.total or 60)
-    local code, resp_headers = socket.skip(1, http.request(req))
-    socketutil:reset_timeout()
-    return code, resp_headers, chunks
-end
-
-local function describe(code)
-    if type(code) ~= "number" then return "Could not reach the website (" .. tostring(code) .. ")." end
-    if code == 401 then return "Wrong password (or the website has no password set)." end
-    if code == 403 then return "The website refused this password." end
-    if code == 503 then return "The website is not set up yet (no password on the server)." end
-    return "The website answered with error " .. code .. "."
-end
+local request, describe = Net.request, Net.describe
 
 -- ---------------------------------------------------------------------------------------------
 -- one file
@@ -164,6 +133,7 @@ local function send_report(cfg, r)
     local body = {
         ok = r.ok,
         device = Device.model,
+        alaaos = require("alaaos.version"),
         revision = r.revision,
         downloaded = r.downloaded,
         skipped = r.skipped,
