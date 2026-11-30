@@ -4,8 +4,10 @@ if not script then return { disabled = true } end
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local Dev = WidgetContainer:extend{ name = "alaaosdev", is_doc_only = false }
+local ran = false -- the file browser is rebuilt after a book is closed: run the script only once
 function Dev:init()
-    if self.ui.document then return end
+    if self.ui.document or ran then return end
+    ran = true
     UIManager:scheduleIn(2, function()
         local ok, err = xpcall(function() dofile(script) end, debug.traceback)
         if not ok then

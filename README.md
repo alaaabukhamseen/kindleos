@@ -7,7 +7,7 @@ your Kindle home screen. Tap it and you get:
   (repository **kindleos**, the website for this project). No cable and no SSH after the first install.
 - **Games**: Chess against the computer (Easy, Medium, Hard) or with a friend: two players, pass the Kindle.
 - **Wallpapers**: your own pictures as the sleep screen.
-- **My library**: back to KOReader's file browser.
+- **My library**: your own simple library, not KOReader's file browser. Shelves for **Books**, **Manga and comics** (what the sync downloaded) and **Apps** (games). Tap a title and it opens; leave the book and you are back in your library. The last row, *KOReader file browser*, is there if you ever want all files.
 - **Update**: updates Alaa OS itself, but **only when you press it**. Alaa OS never checks for or installs updates on its own.
 
 No internet is needed for chess or wallpapers, and no engine file for chess.
@@ -40,7 +40,7 @@ Turn Wi-Fi SSH off in Jobman afterwards; after this one install you do not need 
 
 ## Updates (only when you press Update)
 
-Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.2 - Update** at the bottom of the home screen, then **Check for an update**.
+Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.3 - Update** at the bottom of the home screen, then **Check for an update**.
 The Kindle looks at the newest **GitHub release of this repository** (no website, no setup, no password). If a newer version is
 there, you are asked "Update now?"; only if you say yes does anything change.
 
@@ -86,6 +86,7 @@ inside KOReader: **Tools menu > Alaa OS**.
 alaaos.koplugin/        the plugin (copied to koreader/plugins/ on the Kindle)
   main.lua              Tools menu entry; opens Alaa OS when the launcher book asks (or when your settings say so)
   alaaos/home.lua       the home screen
+  alaaos/library.lua    My library (shelves of what you added)
   alaaos/games.lua      list of games  <- add new games here
   alaaos/chess/         rules.lua, game.lua, ai.lua (plain Lua), boardwidget.lua, screen.lua
   alaaos/wallpapers.lua, wallpapers_ui.lua    sleep-screen wallpapers

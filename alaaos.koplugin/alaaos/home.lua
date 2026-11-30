@@ -73,7 +73,7 @@ function Home:init()
         VerticalSpan:new{ width = pad * 2 },
         big_button(_("Wallpapers"), function() require("alaaos.wallpapers_ui").open() end),
         VerticalSpan:new{ width = pad * 2 },
-        big_button(_("My library"), function() self:onClose() end),
+        big_button(_("My library"), function() require("alaaos.library").open{ home = self } end),
         VerticalSpan:new{ width = pad * 2 },
         HorizontalGroup:new{
             align = "center",

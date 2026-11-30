@@ -23,6 +23,14 @@ function AlaaOS:init()
     self.ui.menu:registerToMainMenu(self)
     -- only in the file browser, never while a book is open
     if self.ui.document then return end
+    -- a book opened from My library was just closed: go back to the library, not to the file browser
+    local Library = package.loaded["alaaos.library"]
+    if Library and Library.return_after_reading then
+        Library.return_after_reading = false
+        UIManager:nextTick(function() Library.open() end)
+        opened_this_session = true
+        return
+    end
     local flag = lfs.attributes(flag_path())
     local want = false
     if flag and flag.mode == "file" then
