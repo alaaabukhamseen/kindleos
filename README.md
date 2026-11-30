@@ -40,32 +40,37 @@ Turn Wi-Fi SSH off in Jobman afterwards; after this one install you do not need 
 
 ## Updates (only when you press Update)
 
-Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.2.0 - Update** at the bottom of the home screen, then **Check for an update**.
-If a newer version is waiting on your website, you are asked "Update now?"; only if you say yes does anything change.
+Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.0 - Update** at the bottom of the home screen, then **Check for an update**.
+The Kindle looks at the newest **GitHub release of this repository** (no website, no setup, no password). If a newer version is
+there, you are asked "Update now?"; only if you say yes does anything change.
 
-The update comes from **your website** (its **Updates** tab), not from GitHub, and it only installs if **all** of this holds:
+It only installs if **all** of this holds:
 
-1. It is **signed with your secret key**, the one the installer put on the Kindle. The website never has the key, so even if your
-   website or GitHub account were hacked nobody could send your Kindle code it would accept.
+1. It is **signed with your secret key**, the one the installer put on the Kindle. The key never leaves your computer and your
+   Kindle, so even if this repository or your GitHub account were hacked, nobody could send your Kindle code it would accept.
+   (This is why the repository can safely be public.)
 2. It is **newer** than the installed version (no downgrades).
-3. The download matches the signed **size and SHA-256**.
+3. The download matches the signed **size and SHA-256**, and comes from this repository's GitHub releases only.
 4. Every path inside the zip stays inside the plugin folder (no `..`, no absolute paths, no links, limited size and file count).
 5. All the new Lua files **load** and the new version really is the version it claims.
 
 Then it is unpacked next to the old one and swapped in; the old version is kept as `alaaos.koplugin.old`. **Update > Go back to
 version X** switches back (and forward again). Your saved games, wallpapers and settings are never touched. KOReader then asks to
-restart to use the new version. If anything fails at any step, nothing on the Kindle has changed.
+restart. If anything fails at any step, nothing on the Kindle has changed. Your website password is never sent to GitHub.
 
-**Publish an update** (on your computer, in this folder):
+**Publish an update: one command**, on your computer in this folder:
 
 ```bash
-# 1. raise the number in VERSION and in alaaos.koplugin/alaaos/version.lua (they must match; make_release.sh checks)
-./make_release.sh                                                    # builds dist/alaaos-X.Y.Z.zip
-python3 tools/sign_update.py sign dist/alaaos-X.Y.Z.zip --notes "What is new"   # writes dist/alaaos-X.Y.Z.json
+# raise the number in VERSION and in alaaos.koplugin/alaaos/version.lua (make_release.sh checks they match), commit, push, then:
+./publish_update.sh "What is new in this version"
 ```
 
-Then upload both files in your website's **Updates** tab, and tap **Update** on the Kindle when you want it. If you lose the key you can
-still reinstall once with `install_to_kindle.sh` (SSH), which makes a new one. Changes to the launcher book (`AlaaOS.sh`) or the
+It runs the tests, builds the zip, signs it with your key, and creates the GitHub release. Then on the Kindle: **Update > Check for an
+update**. (The key stays on your computer on purpose: if GitHub could sign updates, GitHub being hacked would be enough to attack your
+Kindle.) If you lose the key you can still reinstall once with `install_to_kindle.sh` (SSH), which makes a new one.
+
+**Backup route:** if GitHub has nothing and your website is set up, the Kindle also looks at the website's *Updates* tab
+(upload the signed `.zip` and `.json` there). You normally never need this. Changes to the launcher book (`AlaaOS.sh`) or the
 installer are not part of an update; only the plugin is.
 
 ## How it starts
@@ -89,6 +94,7 @@ alaaos.koplugin/        the plugin (copied to koreader/plugins/ on the Kindle)
 launcher/AlaaOS.sh      the "Alaa OS" book
 install_to_kindle.sh    copies the plugin and the book to the Kindle over Wi-Fi SSH (asks first, only adds)
 make_release.sh         builds dist/alaaos-<version>.zip (what the Releases page offers)
+publish_update.sh       build + sign + create the GitHub release, in one command
 tools/                  PC tools: make_wallpaper.py, send_wallpaper.sh, sign_update.py, get_test_koreader.sh
 tests/                  unit tests + headless KOReader tests
 ```
@@ -124,7 +130,7 @@ KOReader desktop is only used to run the tests on a computer (it never goes on t
 
 ```bash
 tools/get_test_koreader.sh   # downloads KOReader desktop v2026.07.1 into dev/, checks its SHA-256
-./run_tests.sh               # rules, game, computer, sync and update safety checks (308 checks) + wallpaper tool and signing tests (24)
+./run_tests.sh               # rules, game, computer, sync and update safety checks (308 checks) + wallpaper tool, signing and publishing tests (30)
 tests/ui/run_all.sh          # chess, two-player chess, wallpapers, a full sync, and the update flow in a headless KOReader
 ```
 

@@ -19,16 +19,19 @@ local function tree_hash(dir)
     local p = io.popen("cd '" .. dir .. "' && find . -type f -print0 | sort -z | xargs -0 md5sum | md5sum")
     local out = p:read("*a"); p:close(); return out
 end
-local function publish(variant)
-    return sh(string.format("python3 -I '%s' %s '%s' '%s' '%s' >/dev/null", publisher, variant, data, plugin_src, key_file))
+local gh, gh_log = os.getenv("ALAAOS_GH_DIR"), os.getenv("ALAAOS_GH_LOG")
+-- publish(variant) puts a test update where "GitHub" has it; publish(variant, data .. "/updates") puts it on the website instead
+local function publish(variant, to)
+    return sh(string.format("python3 -I '%s' %s '%s' '%s' '%s' >/dev/null", publisher, variant, to or gh, plugin_src, key_file))
 end
+local function gh_requests() return read(gh_log) or "" end
 local function installed_version(dir)
     local f = loadfile(dir .. "/alaaos/version.lua"); if not f then return nil end
     setfenv(f, {}); return f()
 end
 local function request_log() return read(data .. "/server.log") or "" end
 local function count(text, needle) local n = 0 for _ in text:gmatch(needle) do n = n + 1 end return n end
-local before
+local before, gh_before
 
 H.step(0.5, function()
     H.dismiss_popups()
@@ -36,8 +39,9 @@ H.step(0.5, function()
     H.check("installed version is a real version", current:match("^%d+%.%d+%.%d+$") ~= nil, true)
     H.check("no previous version saved yet", Update.backup_version(), nil)
     H.check("no key on the Kindle yet", Update.key(), nil)
-    H.check("update check needs Sync set up first", (Update.check().error or ""):find("Set up Sync first") ~= nil, true)
+    H.check("checking works without any website set up (nothing released yet = none)", Update.check().state, "none")
     before = tree_hash(plugin)
+    gh_before = count(gh_requests(), "releases/latest")
     -- Nothing may ever look for updates by itself: set up sync, sync, open the home screen
     H.check("set up sync", (Sync.set_credentials(site, device_pw)), true)
     local r = Sync.run()
@@ -51,6 +55,7 @@ H.step(0.6, function()
     H.shot("50_home_with_update_line")
     local log = request_log()
     H.check("sync and the home screen asked the website about updates 0 times", count(log, "api/update"), 0)
+    H.check("sync and the home screen never asked GitHub about updates", count(gh_requests(), "releases/latest"), gh_before)
     H.check("sync did ask for its manifest (the log works)", count(log, "api/sync/manifest") >= 1, true)
     H.check("plugin files unchanged by a sync", tree_hash(plugin), before)
     UIManager:close(UIManager:getTopmostVisibleWidget())
@@ -86,7 +91,8 @@ for _, case in ipairs(bad) do
     H.step(0.1, function()
         H.check("publish " .. case[1], publish(case[1]), true)
         local r = Update.check()
-        H.check(case[1] .. ": the website offers it", r.state, "newer")
+        H.check(case[1] .. ": GitHub offers it", r.state, "newer")
+        H.check(case[1] .. ": it comes from GitHub", r.info and r.info.source, "github")
         local ok, err = Update.install(r.info)
         H.check(case[1] .. ": refused", ok, false)
         H.check(case[1] .. ": reason is '" .. case[2] .. "'", (err or ""):find(case[2], 1, true) ~= nil, true)
@@ -114,11 +120,31 @@ H.step(0.1, function()
     H.check("older version (downgrade) is not installed", ok, false)
     H.check("still untouched", tree_hash(plugin), before)
     -- nothing published at all
-    sh("rm -rf '" .. data .. "/updates'")
+    sh("rm -f '" .. gh .. "'/alaaos-*")
     H.check("no update when nothing is published", Update.check().state, "none")
-    H.check("a wrong password is explained", (function()
-        local c = Sync.config(); Sync.set_credentials(site, "wrong-password-xx")
-        local e = Update.check().error; Sync.set_credentials(site, device_pw); return (e or ""):find("Wrong password") ~= nil end)(), true)
+    -- problems with the release listing itself
+    for _, case in ipairs({ { "ratelimit", "wait a bit" }, { "badurl", "no signed update files" }, { "nojson", "no signed update files" }, { "badtag", nil } }) do
+        publish("good")
+        local f = io.open(gh .. "/_mode", "w"); f:write(case[1]); f:close()
+        local r = Update.check()
+        if case[2] then
+            H.check("release problem '" .. case[1] .. "' is explained", (r.error or ""):find(case[2], 1, true) ~= nil, true)
+        else
+            H.check("release problem '" .. case[1] .. "' means no update", r.state, "none")
+        end
+        H.check("release problem '" .. case[1] .. "' installs nothing", r.info == nil or r.error ~= nil or r.state == "none", true)
+    end
+    publish("good"); sh("rm -f '" .. gh .. "/_mode'")
+    -- GitHub has nothing but your website has an update: the website is the backup route
+    sh("rm -f '" .. gh .. "'/alaaos-*")
+    publish("good", data .. "/updates")
+    local w = Update.check()
+    H.check("backup route: the website offers the update when GitHub has none", w.state .. ":" .. tostring(w.info and w.info.source), "newer:website")
+    sh("rm -rf '" .. data .. "/updates'")
+    H.check("backup route: nothing anywhere means none", Update.check().state, "none")
+    H.check("a wrong website password does not stop checking GitHub", (function()
+        Sync.set_credentials(site, "wrong-password-xx")
+        local state = Update.check().state; Sync.set_credentials(site, device_pw); return state end)(), "none")
     -- the user's own data must survive an update
     sh("mkdir -p '" .. DataStorage:getSettingsDir() .. "' '" .. DataStorage:getDataDir() .. "/alaaos/wallpapers'")
     local f = io.open(DataStorage:getSettingsDir() .. "/alaaos_chess.lua", "wb"); f:write("saved-game"); f:close()
@@ -162,7 +188,10 @@ H.step(1.0, function()
     UIManager:close(c) -- (not pressing Restart: the test goes on)
     H.check("backup version is reported", Update.backup_version(), current)
     local log = request_log()
-    H.check("the website was asked about updates only because the buttons were pressed", count(log, "api/update/info") >= 10, true)
+    H.check("GitHub was asked only because the buttons were pressed (many explicit checks)", count(gh_requests(), "releases/latest") >= 10, true)
+    H.check("no request to GitHub ever carried a login", count(gh_requests(), "auth=yes"), 0)
+    H.check("every request to GitHub had a User-Agent", count(gh_requests(), "ua=no"), 0)
+    H.check("the website password never went to GitHub (all requests anonymous)", count(gh_requests(), "auth=no") >= 10, true)
 end)
 H.step(0.2, function()
     UpdateUI.open()

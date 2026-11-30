@@ -21,7 +21,7 @@ if [ -n "$SITE" ]; then
 else
     echo "skipped (website repo not found; set ALAAOS_SITE_DIR)"
 fi
-for t in tests/wallpaper_tool_test.py tests/sign_update_test.py; do
+for t in tests/wallpaper_tool_test.py tests/sign_update_test.py tests/publish_update_test.py; do
     echo "== $t"
     out=$(python3 -I "$t" 2>&1) || status=1
     echo "$out" | tail -3

@@ -15,10 +15,14 @@ function Net.request(cfg, method, url, opts)
         url = url,
         method = method,
         headers = headers,
-        user = U.USER,
-        password = cfg.password,
         sink = opts.sink or ltn12.sink.table(chunks),
     }
+    -- The website login is only ever sent to the website. Requests to anyone else (GitHub) are anonymous.
+    if not opts.anonymous then
+        req.user = U.USER
+        req.password = cfg.password
+    end
+    for k, v in pairs(opts.headers or {}) do headers[k] = v end
     if opts.body then
         headers["Content-Type"] = "application/json"
         headers["Content-Length"] = tostring(#opts.body)

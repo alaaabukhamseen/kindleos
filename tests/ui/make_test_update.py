@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """TEST ONLY. Publishes a test update (good or deliberately bad) into the test website's data folder.
 
-  make_test_update.py VARIANT SITE_DATA PLUGIN_SRC KEY_FILE
+  make_test_update.py VARIANT TARGET_DIR PLUGIN_SRC KEY_FILE
 
 It removes any alaaos-* update files already published there, builds a release zip from PLUGIN_SRC changed
-according to VARIANT, signs it (or not), and writes alaaos-X.Y.Z.zip + alaaos-X.Y.Z.json into SITE_DATA/updates/.
+according to VARIANT, signs it (or not), and writes alaaos-X.Y.Z.zip + alaaos-X.Y.Z.json into the target folder.
 """
 import hashlib
 import io
@@ -19,8 +19,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import sign_update  # noqa: E402
 
-variant, site_data, plugin_src, key_file = sys.argv[1:5]
-site_data, plugin_src = Path(site_data), Path(plugin_src)
+variant, target_dir, plugin_src, key_file = sys.argv[1:5]
+target_dir, plugin_src = Path(target_dir), Path(plugin_src)
+
+def clear_target():
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for old in target_dir.glob("alaaos-*"):
+        old.unlink()
+    (target_dir / "_mode").unlink(missing_ok=True)
 key = Path(key_file).read_text().strip()
 GOOD_VERSION = "99.0.0"
 
@@ -38,11 +44,9 @@ if variant == "real":
     subprocess.run(["sh", str(r / "make_release.sh")], check=True, cwd=r, env=env, capture_output=True)
     subprocess.run([sys.executable, "-I", str(r / "tools/sign_update.py"), "sign", str(r / "dist/alaaos-99.1.0.zip"), "--notes", "built by the real scripts"],
                    check=True, cwd=r, env=env, capture_output=True)
-    updates = site_data / "updates"
-    shutil.rmtree(updates, ignore_errors=True)
-    updates.mkdir(parents=True)
+    clear_target()
     for name in ("alaaos-99.1.0.zip", "alaaos-99.1.0.json"):
-        shutil.copy(r / "dist" / name, updates / name)
+        shutil.copy(r / "dist" / name, target_dir / name)
     shutil.rmtree(work, ignore_errors=True)
     print("published real release 99.1.0")
     sys.exit(0)
@@ -91,11 +95,9 @@ if variant == "tampered":  # same length, one byte different, after signing
     mid = size // 2
     data = data[:mid] + bytes([data[mid] ^ 0xFF]) + data[mid + 1:]
 
-updates = site_data / "updates"
-shutil.rmtree(updates, ignore_errors=True)
-updates.mkdir(parents=True)
-(updates / f"alaaos-{version}.zip").write_bytes(data)
-(updates / f"alaaos-{version}.json").write_text(json.dumps({
+clear_target()
+(target_dir / f"alaaos-{version}.zip").write_bytes(data)
+(target_dir / f"alaaos-{version}.json").write_text(json.dumps({
     "version": version, "file": f"alaaos-{version}.zip", "sha256": sha, "size": size, "notes": f"test update ({variant})", "mac": mac,
 }))
 print(f"published {variant}: {version}")

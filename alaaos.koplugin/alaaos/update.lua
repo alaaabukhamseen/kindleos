@@ -58,23 +58,86 @@ function Update.backup_version()
 end
 
 -- ---------------------------------------------------------------------------------------------
--- 1. ask the website
+-- 1. look for an update: GitHub first (nothing to set up), your website as a backup
 -- ---------------------------------------------------------------------------------------------
---- Returns { state = "newer"|"same"|"older"|"none", info = {...} } or { error = "..." }.
-function Update.check()
-    if not Sync.is_configured() then
-        return { error = "Set up Sync first (Alaa OS > Sync with my website > Set up). Updates come from your website." }
-    end
-    local cfg = Sync.config()
-    local code, _, chunks = Net.request(cfg, "GET", cfg.server .. "/api/update/info", { block = 20, total = 60 })
-    if code ~= 200 then return { error = Net.describe(code) } end
+Update.REPO = "alaaabukhamseen/alaaos"
+
+-- (only the tests point these somewhere else, with the ALAAOS_UPDATE_API environment variable)
+local function api_base() return (os.getenv("ALAAOS_UPDATE_API") or "https://api.github.com"):gsub("/+$", "") end
+local function download_prefix()
+    local override = os.getenv("ALAAOS_UPDATE_API")
+    if override then return override:gsub("/+$", "") .. "/dl/" end
+    return "https://github.com/" .. Update.REPO .. "/releases/download/"
+end
+local GITHUB_HEADERS = { ["User-Agent"] = "AlaaOS-Kindle", ["Accept"] = "application/vnd.github+json" }
+
+local function fetch_json(url, opts)
+    opts.block, opts.total = opts.block or 20, opts.total or 60
+    local code, _, chunks = Net.request(Sync.config(), "GET", url, opts)
+    if code ~= 200 then return nil, code end
     local ok, doc = pcall(JSON.decode, table.concat(chunks))
-    if not ok or type(doc) ~= "table" then return { error = "The website's answer could not be used." } end
+    if not ok or type(doc) ~= "table" then return nil, "unreadable" end
+    return doc
+end
+
+--- A download address from GitHub's list is trusted only when it points into our own releases.
+local function release_url_ok(url, name)
+    local prefix = download_prefix()
+    return type(url) == "string" and url:sub(1, #prefix) == prefix and url:sub(-(#name + 1)) == "/" .. name
+        and not url:find("[%c%s?#\\]")
+end
+
+local function state_of(info)
+    local cmp = core.compare(info.version, Update.version())
+    return cmp > 0 and "newer" or cmp == 0 and "same" or "older"
+end
+
+local function check_github()
+    local release, code = fetch_json(api_base() .. "/repos/" .. Update.REPO .. "/releases/latest", { anonymous = true, headers = GITHUB_HEADERS })
+    if not release then
+        if code == 404 then return { state = "none" } end
+        if code == 403 then return { error = "GitHub is asking me to wait a bit (too many requests). Try again in a few minutes." } end
+        return { error = "Could not reach GitHub (" .. tostring(code) .. ")." }
+    end
+    local version = type(release.tag_name) == "string" and release.tag_name:match("^v(%d+%.%d+%.%d+)$")
+    if not version or not core.parse_version(version) then return { state = "none" } end
+    local zip_name, json_name = "alaaos-" .. version .. ".zip", "alaaos-" .. version .. ".json"
+    local zip, desc
+    for _, a in ipairs(type(release.assets) == "table" and release.assets or {}) do
+        if type(a) == "table" and a.name == zip_name and release_url_ok(a.browser_download_url, zip_name) then zip = a end
+        if type(a) == "table" and a.name == json_name and release_url_ok(a.browser_download_url, json_name) then desc = a end
+    end
+    if not zip or not desc then
+        return { error = "The newest GitHub release (" .. version .. ") has no signed update files yet." }
+    end
+    local doc = fetch_json(desc.browser_download_url, { anonymous = true, headers = GITHUB_HEADERS })
+    if not doc then return { error = "Could not read the signed update information from GitHub." } end
+    local valid, info = core.check_info(doc)
+    if not valid then return { error = "The update information on GitHub could not be used (" .. tostring(info) .. ")." } end
+    if info.version ~= version or info.file ~= zip_name then return { error = "The update information on GitHub does not match its release." } end
+    info.url, info.source = zip.browser_download_url, "github"
+    return { state = state_of(info), info = info }
+end
+
+local function check_website()
+    local cfg = Sync.config()
+    local doc, code = fetch_json(cfg.server .. "/api/update/info", {})
+    if not doc then return { error = Net.describe(code) } end
     if type(doc.version) ~= "string" then return { state = "none" } end -- (a JSON null arrives as a function)
     local valid, info = core.check_info(doc)
     if not valid then return { error = "The website's update information could not be used (" .. tostring(info) .. ")." } end
-    local cmp = core.compare(info.version, Update.version())
-    return { state = cmp > 0 and "newer" or cmp == 0 and "same" or "older", info = info }
+    info.url, info.source = cfg.server .. "/api/files/updates/" .. info.file, "website"
+    return { state = state_of(info), info = info }
+end
+
+--- Returns { state = "newer"|"same"|"older"|"none", info = {...} } or { error = "..." }.
+function Update.check()
+    local r = check_github()
+    if (r.error or r.state == "none") and Sync.is_configured() then
+        local w = check_website() -- backup route
+        if w.state and w.state ~= "none" then return w end
+    end
+    return r
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -110,7 +173,14 @@ function Update.install(info, progress)
     progress = progress or function() end
     local valid, clean = core.check_info(info)
     if not valid then return false, "The update description is not valid (" .. tostring(clean) .. ")." end
+    clean.url, clean.source = info.url, info.source
     info = clean
+    if type(info.url) ~= "string" or (info.source ~= "github" and info.source ~= "website") then
+        return false, "The update has no download address."
+    end
+    if info.source == "github" and not release_url_ok(info.url, info.file) then
+        return false, "The download address is not one of Alaa OS's GitHub releases."
+    end
 
     -- signature
     local key = Update.key()
@@ -142,7 +212,8 @@ function Update.install(info, progress)
     local handle, err = io.open(part, "wb")
     if not handle then return false, "I cannot write to " .. work .. " (" .. tostring(err) .. ")." end
     local cfg = Sync.config()
-    local code = Net.request(cfg, "GET", cfg.server .. "/api/files/updates/" .. info.file, { sink = ltn12.sink.file(handle), block = 30, total = 600 })
+    local code = Net.request(cfg, "GET", info.url, { sink = ltn12.sink.file(handle), block = 30, total = 600,
+        anonymous = info.source == "github", headers = info.source == "github" and GITHUB_HEADERS or nil })
     pcall(handle.close, handle)
     local function cleanup() os.remove(part); os.remove(zip_path); purge(stage) end
     if code ~= 200 then

@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 VERSION=$(cat VERSION)
 INSIDE=$(sed -n 's/^return "\(.*\)"$/\1/p' alaaos.koplugin/alaaos/version.lua)
-[ "$VERSION" = "$INSIDE" ] || { echo "VERSION ($VERSION) and alaaos.koplugin/alaaos/version.lua ($INSIDE) differ. Fix one of them first."; exit 1; }
+[ "$VERSION" = "$INSIDE" ] || { echo "VERSION ($VERSION) and alaaos.koplugin/alaaos/version.lua ($INSIDE) differ. Fix one of them first." >&2; exit 1; }
 NAME=alaaos-$VERSION
 STAGE=$(mktemp -d)
 mkdir -p "$STAGE/$NAME/launcher" "$STAGE/$NAME/tools" dist
@@ -27,13 +27,12 @@ The installer also makes your secret UPDATE KEY on this computer (~/.config/alaa
 Keep a backup of that file. Later updates only install on the Kindle if they are signed with it.
 
 After that, send wallpapers and books and change settings from your website; no cable or SSH needed.
-Updates: nothing updates by itself. When you want one, upload the signed files to your website's Updates tab and tap
-"Update" in Alaa OS on the Kindle.
-Remove: delete koreader/plugins/alaaos.koplugin and documents/AlaaOS.sh on the Kindle.
+Updates: nothing updates by itself. When you want one, open Alaa OS on the Kindle and tap "Update", then "Check for an update".
+It reads the newest release on GitHub and only installs it if it is signed with your key.
 TXT
 rm -f "dist/$NAME.zip"
 (cd "$STAGE" && zip -qr "$OLDPWD/dist/$NAME.zip" "$NAME")
 rm -rf "$STAGE"
 echo "Built dist/$NAME.zip"
-echo "To publish it as an update: python3 tools/sign_update.py sign dist/$NAME.zip --notes \"What is new\", then upload dist/$NAME.zip and dist/$NAME.json to the Updates tab of your website."
+echo "To publish it as an update, use ./publish_update.sh \"What is new\" (it builds, signs and creates the GitHub release)."
 sha256sum "dist/$NAME.zip"
