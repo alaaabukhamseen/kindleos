@@ -13,6 +13,19 @@ local function say(text)
     UIManager:show(InfoMessage:new{ text = text })
 end
 
+--- Restart KOReader right now, with no second question (the earlier extra "Restart now" box looked like nothing happened).
+--- Normal route: KOReader's own Restart event (saves everything, then quits). If KOReader is still running two
+--- seconds later, quit with the "restart" exit code ourselves. (KOReader's launcher script starts it again; if it does not,
+--- you are simply back at the Kindle home screen and tapping Alaa OS starts the new version.)
+function UI.restart_now()
+    UIManager:show(InfoMessage:new{ text = _("Restarting KOReader...\nIf nothing happens, tap the Alaa OS book again."), timeout = 10 })
+    UIManager:forceRePaint()
+    UIManager:scheduleIn(0.5, function()
+        pcall(function() UIManager:broadcastEvent(require("ui/event"):new("Restart")) end)
+    end)
+    UIManager:scheduleIn(3, function() UIManager:restartKOReader() end)
+end
+
 function UI.install(info)
     local shown
     local function progress(text)
@@ -31,7 +44,7 @@ function UI.install(info)
         text = string.format(_("Alaa OS is now version %s.\nKOReader has to restart to use it."), info.version),
         ok_text = _("Restart now"),
         cancel_text = _("Later"),
-        ok_callback = function() UIManager:askForRestart(_("Restarting to finish the Alaa OS update...")) end,
+        ok_callback = function() UI.restart_now() end,
     })
     return true
 end
@@ -73,7 +86,7 @@ function UI.rollback()
         ok_callback = function()
             local ok, err = Update.rollback()
             if not ok then return say(err) end
-            UIManager:askForRestart(_("Restarting to finish going back..."))
+            UI.restart_now()
         end,
     })
 end

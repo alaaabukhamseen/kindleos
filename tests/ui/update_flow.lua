@@ -5,6 +5,10 @@ local lfs = require("libs/libkoreader-lfs")
 local Sync = require("alaaos.sync")
 local Update = require("alaaos.update")
 local UpdateUI = require("alaaos.update_ui")
+-- the buttons must not really restart the test run: record the calls (the real restart has its own test at the end)
+local real_restart_now = UpdateUI.restart_now
+local restart_calls = 0
+UpdateUI.restart_now = function() restart_calls = restart_calls + 1 end
 
 local site, device_pw = os.getenv("ALAAOS_SITE"), os.getenv("ALAAOS_DEVICE_PW")
 local data = os.getenv("ALAAOS_SITE_DATA")
@@ -211,6 +215,7 @@ H.step(0.4, function()
     c.ok_callback()
 end)
 H.step(0.6, function()
+    H.check("going back asks KOReader to restart", restart_calls, 1)
     H.check("rolled back to the old version", installed_version(plugin), current)
     H.check("the newer one is now the saved copy", installed_version(plugin .. ".old"), "99.0.0")
     H.check("the old copy has no marker file", exists(plugin .. "/alaaos/marker.txt"), false)
@@ -236,5 +241,27 @@ H.step(0.2, function()
     H.check("the version before it is the saved copy", installed_version(plugin .. ".old"), "99.0.0")
     H.check("the real release has the plugin files", exists(plugin .. "/main.lua") and exists(plugin .. "/alaaos/chess/ai.lua") and exists(plugin .. "/alaaos/update.lua"), true)
     H.check("the release extras were not copied into the plugin", exists(plugin .. "/INSTALL.txt") or exists(plugin .. "/install_to_kindle.sh"), false)
+end)
+H.step(0.3, function()
+    -- pressing Restart now must really restart: KOReader's Restart event, and the exit-with-85 fallback after 3 s
+    local UI = require("alaaos.update_ui")
+    H.restarted, H.event_seen = false, false
+    local old_restart = UIManager.restartKOReader
+    local old_broadcast = UIManager.broadcastEvent
+    local old_quit = UIManager.quit
+    UIManager.quit = function(self_, code) if code == 85 then H.restarted = true end end -- (never really quit the test run)
+    UIManager.restartKOReader = function() UIManager:quit(85) end
+    UIManager.broadcastEvent = function(self_, ev)
+        if ev and ev.handler == "onRestart" then H.event_seen = true end
+        return old_broadcast(self_, ev)
+    end
+    H.undo_restart_stub = function() UIManager.restartKOReader = old_restart; UIManager.quit = old_quit; UIManager.broadcastEvent = old_broadcast end
+    real_restart_now()
+end)
+H.step(3.6, function()
+    H.check("Restart now sends KOReader's Restart event", H.event_seen, true)
+    H.check("and quits for the restart if KOReader is still running", H.restarted, true)
+    H.undo_restart_stub()
+    H.dismiss_popups()
 end)
 H.run()

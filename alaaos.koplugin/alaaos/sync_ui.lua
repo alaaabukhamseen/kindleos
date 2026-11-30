@@ -95,7 +95,12 @@ function UI.run(opts)
         width = math.floor(require("device").screen:getWidth() * 0.9),
     })
     if #result.restart_needed > 0 then
-        UIManager:askForRestart(_("Some settings need KOReader to restart. Restart now?"))
+        UIManager:show(require("ui/widget/confirmbox"):new{
+            text = _("Some settings need KOReader to restart. Restart now?"),
+            ok_text = _("Restart now"),
+            cancel_text = _("Later"),
+            ok_callback = function() require("alaaos.update_ui").restart_now() end,
+        })
     end
     return result
 end
