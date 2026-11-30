@@ -59,6 +59,15 @@ H.step(0.6, function()
     H.check("My library opens the Alaa OS library", menu ~= nil, true)
     H.check("Alaa OS home is still there underneath", H.find("alaaos_home") ~= nil, true)
     H.shot("80_library_top")
+    -- swipe down from the top edge shows the status panel instead of closing the library
+    local sh = require("device").screen:getHeight()
+    H.check("a swipe from the top is handled", menu:onSwipe(nil, { direction = "south", pos = { y = 40 } }), true)
+end)
+H.step(0.4, function()
+    local top = UIManager:getTopmostVisibleWidget()
+    H.check("the status panel is shown over the library", top and top.name, "alaaos_status_panel")
+    if top then top:onTap() end
+    H.check("the library is still open", H.find("alaaos_library") ~= nil, true)
     -- open the Books shelf
     menu:onMenuSelect(menu.item_table[1])
 end)

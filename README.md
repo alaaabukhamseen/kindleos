@@ -8,6 +8,7 @@ your Kindle home screen. Tap it and you get:
 - **Games**: Chess against the computer (Easy, Medium, Hard) or with a friend: two players, pass the Kindle.
 - **Wallpapers**: your own pictures as the sleep screen.
 - **My library**: your own simple library, not KOReader's file browser. Shelves for **Books**, **Manga and comics** (what the sync downloaded) and **Apps** (games). Tap a title and it opens; leave the book and you are back in your library. The last row, *KOReader file browser*, is there if you ever want all files.
+- **Status panel**: swipe down from the top (or up from the bottom) on Alaa OS screens for the time, date, battery, Wi-Fi and free space.
 - **Update**: updates Alaa OS itself, but **only when you press it**. Alaa OS never checks for or installs updates on its own.
 
 No internet is needed for chess or wallpapers, and no engine file for chess.
@@ -40,7 +41,7 @@ Turn Wi-Fi SSH off in Jobman afterwards; after this one install you do not need 
 
 ## Updates (only when you press Update)
 
-Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.4 - Update** at the bottom of the home screen, then **Check for an update**.
+Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.5 - Update** at the bottom of the home screen, then **Check for an update**.
 The Kindle looks at the newest **GitHub release of this repository** (no website, no setup, no password). If a newer version is
 there, you are asked "Update now?"; only if you say yes does anything change.
 

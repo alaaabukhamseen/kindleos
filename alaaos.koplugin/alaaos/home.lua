@@ -11,6 +11,7 @@ local Games = require("alaaos.games")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local TextWidget = require("ui/widget/textwidget")
 local TitleBar = require("ui/widget/titlebar")
@@ -100,6 +101,7 @@ function Home:init()
         self.update_button,
     }
 
+    self.ges_events = { Swipe = { GestureRange:new{ ges = "swipe", range = self.dimen } } }
     self[1] = FrameContainer:new{
         background = Blitbuffer.COLOR_WHITE,
         bordersize = 0,
@@ -116,6 +118,11 @@ function Home:init()
             self.buttons,
         },
     }
+end
+
+--- Swipe down from the top (or up from the bottom): date, time, battery, Wi-Fi, like the normal Kindle's top bar.
+function Home:onSwipe(arg, ges)
+    return require("alaaos.statuspanel").maybe_show(ges) or nil
 end
 
 function Home:syncLabel()

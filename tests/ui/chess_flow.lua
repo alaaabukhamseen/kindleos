@@ -65,6 +65,17 @@ step(0.8, function()
     shot("03_chess_start")
 end)
 step(0.2, function()
+    -- swipe up from the bottom edge: the status panel shows over the board, a middle swipe does nothing
+    local sh = Device.screen:getHeight()
+    check("a swipe in the middle is ignored", screen:onSwipe(nil, { direction = "south", pos = { y = sh / 2 } }), nil)
+    check("a swipe up from the bottom is handled", screen:onSwipe(nil, { direction = "north", pos = { y = sh - 20 } }), true)
+end)
+step(0.4, function()
+    local top = UIManager:getTopmostVisibleWidget()
+    check("the status panel is on top of the board", top and top.name, "alaaos_status_panel")
+    if top then top:onTap() end
+end)
+step(0.2, function()
     check("tap e2 selects the pawn", tap_square(screen, "e2"), true)
     check("selected square is e2", screen.board.selected, Rules.parse_square("e2"))
     local n = 0; for _ in pairs(screen.board.targets) do n = n + 1 end

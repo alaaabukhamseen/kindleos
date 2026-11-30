@@ -14,6 +14,7 @@ local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Game = require("alaaos.chess.game")
 local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LuaSettings = require("luasettings")
 local Rules = require("alaaos.chess.rules")
@@ -62,6 +63,11 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- layout
 -- ---------------------------------------------------------------------------------------------
+--- swipe down from the top (or up from the bottom): date, time, battery, Wi-Fi
+function ChessScreen:onSwipe(arg, ges)
+    return require("alaaos.statuspanel").maybe_show(ges) or nil
+end
+
 function ChessScreen:init()
     self:load()
     self.busy = false
@@ -125,6 +131,7 @@ function ChessScreen:init()
     local board_row = CenterContainer:new{ dimen = Geom:new{ w = sw, h = self.board:getSize().h + pad }, self.board }
     local buttons_row = CenterContainer:new{ dimen = Geom:new{ w = sw, h = buttons_h + pad }, self.buttons }
 
+    self.ges_events = { Swipe = { GestureRange:new{ ges = "swipe", range = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() } } } }
     self[1] = FrameContainer:new{
         background = Blitbuffer.COLOR_WHITE,
         bordersize = 0,

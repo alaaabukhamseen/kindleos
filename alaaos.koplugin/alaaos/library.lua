@@ -115,6 +115,12 @@ function Library.open(opts)
             end
         end,
     }
+    -- swipe down from the top (or up from the bottom): the status panel; every other swipe works as usual
+    local menu_swipe = menu.onSwipe
+    menu.onSwipe = function(self_, arg, ges)
+        if require("alaaos.statuspanel").maybe_show(ges) then return true end
+        return menu_swipe(self_, arg, ges)
+    end
     UIManager:show(menu)
     return menu
 end
