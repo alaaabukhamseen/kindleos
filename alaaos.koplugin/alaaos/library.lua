@@ -6,6 +6,7 @@ local Sync = require("alaaos.sync")
 local UIManager = require("ui/uimanager")
 local lfs = require("libs/libkoreader-lfs")
 local util = require("util")
+local UIKit = require("alaaos.uikit")
 local _ = require("gettext")
 
 local Library = {}
@@ -74,15 +75,16 @@ function Library.items(opts)
                 select_enabled = false,
             }
         end
-        items[#items + 1] = { text = shelf.label, mandatory = tostring(#shelf.files), sub_item_table = rows }
+        local icon = shelf.id == "manga" and UIKit.icons.image or UIKit.icons.book
+        items[#items + 1] = { text = icon .. "   " .. shelf.label, mandatory = tostring(#shelf.files), sub_item_table = rows }
     end
     -- apps: everything Alaa OS can open, plus what you add later
     local apps = {}
     for __, game in ipairs(require("alaaos.games")) do
         apps[#apps + 1] = { text = game.name, mandatory = _("game"), app = game }
     end
-    items[#items + 1] = { text = _("Apps"), mandatory = tostring(#apps), sub_item_table = apps }
-    items[#items + 1] = { text = _("KOReader file browser (all files)"), mandatory = "", browse = true }
+    items[#items + 1] = { text = UIKit.icons.gamepad .. "   " .. _("Apps"), mandatory = tostring(#apps), sub_item_table = apps }
+    items[#items + 1] = { text = UIKit.icons.folder .. "   " .. _("All files (KOReader)"), mandatory = "", browse = true }
     return items
 end
 
@@ -95,6 +97,9 @@ function Library.open(opts)
         title = _("My library"),
         item_table = Library.items(opts),
         is_borderless = true,
+        items_per_page = 9,
+        items_font_size = 32,
+        items_mandatory_font_size = 26,
         is_popout = false,
         covers_fullscreen = true,
         onMenuChoice = function(_, item)

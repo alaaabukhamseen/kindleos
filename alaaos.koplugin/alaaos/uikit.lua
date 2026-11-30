@@ -1,0 +1,74 @@
+-- Small shared look for Alaa OS screens: big icon tiles, section headers. Icons are glyphs from the symbol font that
+-- ships with KOReader (it is a fallback font, so they work in any TextWidget).
+local Blitbuffer = require("ffi/blitbuffer")
+local CenterContainer = require("ui/widget/container/centercontainer")
+local Device = require("device")
+local Font = require("ui/font")
+local FrameContainer = require("ui/widget/container/framecontainer")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local Size = require("ui/size")
+local TextWidget = require("ui/widget/textwidget")
+local UIManager = require("ui/uimanager")
+local VerticalGroup = require("ui/widget/verticalgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
+
+local Screen = Device.screen
+
+local UIKit = {}
+
+UIKit.icons = {
+    book = "\u{f02d}", image = "\u{f03e}", sync = "\u{f021}", gamepad = "\u{f11b}", cog = "\u{f013}",
+    download = "\u{f019}", cloud = "\u{f0c2}", home = "\u{f015}", list = "\u{f03a}", folder = "\u{f07b}",
+    check = "\u{f00c}", moon = "\u{f186}", wifi = "\u{f1eb}", puzzle = "\u{f12e}", star = "\u{f005}",
+}
+
+--- A big tappable tile: an icon above a label, with a rounded border. opts: icon, label, width, height, callback.
+local Tile = InputContainer:extend{ icon = "", label = "", width = 0, height = 0, callback = nil }
+
+function Tile:init()
+    self.dimen = Geom:new{ w = self.width, h = self.height }
+    local icon = TextWidget:new{ text = self.icon, face = Font:getFace("cfont", 64) }
+    local label = TextWidget:new{ text = self.label, face = Font:getFace("cfont", 28), bold = true, max_width = self.width - 20 }
+    local inner = CenterContainer:new{
+        dimen = Geom:new{ w = self.width - 2 * Size.border.thick, h = self.height - 2 * Size.border.thick },
+        VerticalGroup:new{ align = "center", icon, VerticalSpan:new{ width = Screen:scaleBySize(8) }, label },
+    }
+    self.frame = FrameContainer:new{
+        bordersize = Size.border.thick, radius = Screen:scaleBySize(14), padding = 0, margin = 0,
+        background = Blitbuffer.COLOR_WHITE, inner,
+    }
+    self[1] = self.frame
+    self.ges_events = { Tap = { GestureRange:new{ ges = "tap", range = self.dimen } } }
+end
+
+function Tile:onTap()
+    -- a second tap while the first is still flashing would open everything twice (two dialogs stacked)
+    if self.busy then return true end
+    self.busy = true
+    -- a quick inverted flash so the tap is visible on e-ink
+    self.frame.invert = true
+    UIManager:setDirty(self, "fast", self.dimen)
+    UIManager:scheduleIn(0.15, function()
+        self.frame.invert = false
+        self.busy = false
+        UIManager:setDirty(self, "ui", self.dimen)
+        if self.callback then self.callback() end
+    end)
+    return true
+end
+
+UIKit.Tile = Tile
+
+--- A section label like "SHELVES", in small bold text with a rule under it.
+function UIKit.heading(text, width)
+    return VerticalGroup:new{
+        TextWidget:new{ text = text, face = Font:getFace("cfont", 22), bold = true, max_width = width },
+        VerticalSpan:new{ width = Screen:scaleBySize(4) },
+        FrameContainer:new{ bordersize = 0, padding = 0, margin = 0, background = Blitbuffer.COLOR_BLACK,
+            width = width, height = Size.line.medium, VerticalSpan:new{ width = 0 } },
+    }
+end
+
+return UIKit

@@ -35,6 +35,7 @@ function Home:init()
         width = sw,
         fullscreen = true,
         title = "Alaa OS",
+        title_face = Font:getFace("tfont", 40),
         with_bottom_line = true,
         close_callback = function() self:onClose() end,
         show_parent = self,
@@ -48,51 +49,55 @@ function Home:init()
     }
     local status_box = CenterContainer:new{ dimen = Geom:new{ w = sw, h = self.status:getSize().h }, self.status }
 
-    -- big bordered buttons: easy to hit on an e-ink touch screen
-    local function big_button(text, callback)
-        return Button:new{
-            text = text,
-            width = sw - 4 * pad,
-            bordersize = Size.border.button * 2,
-            radius = Screen:scaleBySize(10),
-            padding_v = Screen:scaleBySize(26),
-            text_font_size = 30,
-            callback = callback,
-            show_parent = self,
-        }
-    end
+    local UIKit = require("alaaos.uikit")
+    local I = UIKit.icons
     -- the first button follows the connection: "Connect to my website" until you did it once, then simply "Sync now"
-    self.sync_button = big_button(self:syncLabel(), function()
-        require("alaaos.sync_ui").sync_now(function() self:refreshStatus() end)
-    end)
+    self.sync_button = Button:new{
+        text = self:syncLabel(),
+        width = sw - 2 * pad,
+        bordersize = Size.border.thick,
+        radius = Screen:scaleBySize(14),
+        padding_v = Screen:scaleBySize(22),
+        text_font_size = 30,
+        text_font_bold = true,
+        callback = function()
+            require("alaaos.sync_ui").sync_now(function() self:refreshStatus() end)
+        end,
+        show_parent = self,
+    }
+    -- 2 x 2 grid of big tiles
+    local gap = pad
+    local tw = math.floor((sw - 2 * pad - gap) / 2)
+    local th = Screen:scaleBySize(190)
+    local function tile(icon, label, cb)
+        return UIKit.Tile:new{ icon = icon, label = label, width = tw, height = th, callback = cb }
+    end
+    self.tiles = {
+        tile(I.gamepad, _("Games"), function() self:openGames() end),
+        tile(I.image, _("Wallpapers"), function() require("alaaos.wallpapers_ui").open() end),
+        tile(I.book, _("My library"), function() require("alaaos.library").open{ home = self } end),
+        tile(I.cog, _("Connection"), function() require("alaaos.sync_ui").open() end),
+    }
+    local grid = VerticalGroup:new{
+        align = "center",
+        HorizontalGroup:new{ self.tiles[1], HorizontalSpan:new{ width = gap }, self.tiles[2] },
+        VerticalSpan:new{ width = gap },
+        HorizontalGroup:new{ self.tiles[3], HorizontalSpan:new{ width = gap }, self.tiles[4] },
+    }
+    self.update_button = Button:new{
+        text = string.format(_("Alaa OS %s  -  Update"), require("alaaos.version")),
+        bordersize = 0,
+        text_font_size = 24,
+        callback = function() require("alaaos.update_ui").open() end,
+        show_parent = self,
+    }
     self.buttons = VerticalGroup:new{
         align = "center",
         self.sync_button,
-        VerticalSpan:new{ width = pad * 2 },
-        big_button(_("Games"), function() self:openGames() end),
-        VerticalSpan:new{ width = pad * 2 },
-        big_button(_("Wallpapers"), function() require("alaaos.wallpapers_ui").open() end),
-        VerticalSpan:new{ width = pad * 2 },
-        big_button(_("My library"), function() require("alaaos.library").open{ home = self } end),
-        VerticalSpan:new{ width = pad * 2 },
-        HorizontalGroup:new{
-            align = "center",
-            Button:new{
-                text = _("Website connection"),
-                bordersize = 0,
-                text_font_size = 24,
-                callback = function() require("alaaos.sync_ui").open() end,
-                show_parent = self,
-            },
-            HorizontalSpan:new{ width = pad * 2 },
-            Button:new{
-                text = string.format(_("Alaa OS %s  -  Update"), require("alaaos.version")),
-                bordersize = 0,
-                text_font_size = 24,
-                callback = function() require("alaaos.update_ui").open() end,
-                show_parent = self,
-            },
-        },
+        VerticalSpan:new{ width = gap },
+        grid,
+        VerticalSpan:new{ width = pad },
+        self.update_button,
     }
 
     self[1] = FrameContainer:new{
@@ -105,9 +110,9 @@ function Home:init()
         VerticalGroup:new{
             align = "center",
             title,
-            VerticalSpan:new{ width = pad * 2 },
+            VerticalSpan:new{ width = pad },
             status_box,
-            VerticalSpan:new{ width = pad * 3 },
+            VerticalSpan:new{ width = pad * 2 },
             self.buttons,
         },
     }

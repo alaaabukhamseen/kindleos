@@ -50,7 +50,7 @@ H.step(0.5, function()
     H.dismiss_popups()
     -- My library opens the library, not the file browser
     local lib_btn
-    for _, w in ipairs(home.buttons) do if w.text == "My library" then lib_btn = w end end
+    for _, w in ipairs(home.tiles) do if w.label == "My library" then lib_btn = w end end
     H.check("home has a My library button", lib_btn ~= nil, true)
     lib_btn.callback()
 end)

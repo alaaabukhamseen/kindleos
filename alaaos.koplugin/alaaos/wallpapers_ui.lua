@@ -13,6 +13,7 @@ local TitleBar = require("ui/widget/titlebar")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local Wallpapers = require("alaaos.wallpapers")
+local I = require("alaaos.uikit").icons
 local _ = require("gettext")
 
 local Screen = Device.screen
@@ -127,16 +128,16 @@ function UI.open()
         end
     end
     dialog = ButtonDialog:new{
-        title = _("Wallpapers") .. "\n" .. UI.status_text(),
+        title = I.image .. "  " .. _("Wallpapers") .. "\n\n" .. UI.status_text(),
         title_align = "center",
         buttons = {
             {
-                { text = _("Random each time"), callback = need_pictures(function() Wallpapers.use_all(true) end) },
-                { text = _("In order"), callback = need_pictures(function() Wallpapers.use_all(false) end) },
+                { text = I.sync .. "  " .. _("Random each time"), callback = need_pictures(function() Wallpapers.use_all(true) end) },
+                { text = I.list .. "  " .. _("In order"), callback = need_pictures(function() Wallpapers.use_all(false) end) },
             },
-            { { text = _("Choose one picture..."), callback = function() UIManager:close(dialog); UI.choose_one() end } },
-            { { text = _("Normal sleep screen"), callback = again(function() Wallpapers.restore() end) } },
-            { { text = _("How to add pictures"), callback = function() UIManager:close(dialog); UI.how_to_add() end } },
+            { { text = I.image .. "  " .. _("Choose one picture..."), callback = function() UIManager:close(dialog); UI.choose_one() end } },
+            { { text = I.moon .. "  " .. _("Normal sleep screen"), callback = again(function() Wallpapers.restore() end) } },
+            { { text = I.download .. "  " .. _("How to add pictures"), callback = function() UIManager:close(dialog); UI.how_to_add() end } },
             { { text = _("Close"), callback = function() UIManager:close(dialog) end } },
         },
     }

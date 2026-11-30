@@ -18,9 +18,27 @@ H.step(0.5, function()
     H.check("status says not connected", home.status.text, "Not connected to a website yet.")
     H.check("first button invites to connect", home.sync_button.text, "Connect to my website")
     H.shot("70_home_not_connected")
+    -- a real finger tap on the Games tile (through KOReader's gesture system, not a direct call)
+    local d = home.tiles[1].dimen
+    UIManager:sendEvent(require("ui/event"):new("Gesture", { ges = "tap", pos = require("ui/geometry"):new{ x = d.x + d.w / 2, y = d.y + d.h / 2, w = 0, h = 0 } }))
     -- connect: the same thing the setup dialog does when you press Save
     H.check("saving the login works", (Sync.set_credentials(site, device_pw)), true)
     home:refreshStatus()
+end)
+H.step(0.05, function()
+    -- a double tap must not run the action twice
+    local n = 0
+    local t = require("alaaos.uikit").Tile:new{ icon = "", label = "x", width = 100, height = 100, callback = function() n = n + 1 end }
+    t:onTap(); t:onTap()
+    H.double_tap_tile = function() return n end
+end)
+H.step(0.4, function()
+    H.check("a double tap runs the action once", H.double_tap_tile(), 1)
+end)
+H.step(0.6, function()
+    local top = UIManager:getTopmostVisibleWidget()
+    H.check("a real tap on the Games tile opens the games list", tostring(top and top.title), "Games")
+    if top and top.title == "Games" then UIManager:close(top) end
 end)
 H.step(0.4, function()
     H.check("status now names the website", home.status.text:find("Connected to 127.0.0.1:3055", 1, true) ~= nil, true)
