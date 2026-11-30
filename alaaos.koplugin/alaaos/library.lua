@@ -1,12 +1,10 @@
 -- Alaa OS > My library: a simple list of what YOU added (books, manga, apps), not KOReader's whole file browser.
 -- Books and manga come from the folders the sync fills: <home>/Alaa Library/Books and /Manga.
 local DocumentRegistry = require("document/documentregistry")
-local Menu = require("ui/widget/menu")
 local Sync = require("alaaos.sync")
 local UIManager = require("ui/uimanager")
 local lfs = require("libs/libkoreader-lfs")
 local util = require("util")
-local UIKit = require("alaaos.uikit")
 local _ = require("gettext")
 
 local Library = {}
@@ -60,69 +58,24 @@ function Library.open_book(path, menu, home)
     require("apps/reader/readerui"):showReader(path)
 end
 
---- The rows of the menu. opts: { menu = <set later>, home = <home screen> }
-function Library.items(opts)
-    opts = opts or {}
-    local items = {}
-    for __, shelf in ipairs(Library.shelves()) do
-        local rows = {}
-        for __, f in ipairs(shelf.files) do
-            rows[#rows + 1] = { text = f.title, mandatory = util.getFriendlySize(f.size), path = f.path }
-        end
-        if #rows == 0 then
-            rows[1] = {
-                text = _("Nothing here yet. Add some on your website, then tap Sync now."),
-                select_enabled = false,
-            }
-        end
-        local icon = shelf.id == "manga" and UIKit.icons.image or UIKit.icons.book
-        items[#items + 1] = { text = icon .. "   " .. shelf.label, mandatory = tostring(#shelf.files), sub_item_table = rows }
-    end
-    -- apps: everything Alaa OS can open, plus what you add later
-    local apps = {}
-    for __, game in ipairs(require("alaaos.games")) do
-        apps[#apps + 1] = { text = game.name, mandatory = _("game"), app = game }
-    end
-    items[#items + 1] = { text = UIKit.icons.gamepad .. "   " .. _("Apps"), mandatory = tostring(#apps), sub_item_table = apps }
-    items[#items + 1] = { text = UIKit.icons.folder .. "   " .. _("All files (KOReader)"), mandatory = "", browse = true }
-    return items
-end
-
---- Show the library. opts.home: the Alaa OS home screen to close when a book opens.
+--- Show the library (a grid of covers). opts.home: the Alaa OS home screen to close when a book opens.
 function Library.open(opts)
     opts = opts or {}
-    local menu
-    menu = Menu:new{
-        name = "alaaos_library",
-        title = _("My library"),
-        item_table = Library.items(opts),
-        is_borderless = true,
-        items_per_page = 9,
-        items_font_size = 32,
-        items_mandatory_font_size = 26,
-        is_popout = false,
-        covers_fullscreen = true,
-        onMenuChoice = function(_, item)
-            if item.path then
-                Library.open_book(item.path, menu, opts.home)
-            elseif item.app then
-                UIManager:close(menu)
-                item.app.open()
-            elseif item.browse then
-                UIManager:close(menu)
-                if opts.home then UIManager:close(opts.home) end -- KOReader's own file browser is underneath
-                UIManager:setDirty("all", "ui")
-            end
+    local grid
+    grid = require("alaaos.libgrid"):new{
+        open_book = function(path) Library.open_book(path, grid, opts.home) end,
+        open_app = function(app)
+            UIManager:close(grid)
+            app.open()
+        end,
+        browse = function()
+            UIManager:close(grid)
+            if opts.home then UIManager:close(opts.home) end -- KOReader's own file browser is underneath
+            UIManager:setDirty("all", "ui")
         end,
     }
-    -- swipe down from the top (or up from the bottom): the status panel; every other swipe works as usual
-    local menu_swipe = menu.onSwipe
-    menu.onSwipe = function(self_, arg, ges)
-        if require("alaaos.statuspanel").maybe_show(ges) then return true end
-        return menu_swipe(self_, arg, ges)
-    end
-    UIManager:show(menu)
-    return menu
+    UIManager:show(grid)
+    return grid
 end
 
 return Library

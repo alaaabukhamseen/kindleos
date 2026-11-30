@@ -224,6 +224,16 @@ function Sync.run(progress)
         end
     end
 
+    -- 1b. notes (a problem here is only mentioned: it never makes the sync "fail")
+    local notes_ok, notes_res, notes_err = pcall(function() return require("alaaos.notes").sync(cfg) end)
+    if notes_ok and notes_res then
+        if notes_res.received > 0 or notes_res.sent > 0 then
+            r.notes_line = string.format("Notes: %d new or changed from the website, %d sent.", notes_res.received, notes_res.sent)
+        end
+    else
+        r.notes_line = "Notes not synced: " .. tostring(notes_ok and notes_err or notes_res)
+    end
+
     -- 2. settings and sleep screen, only when the website's choice changed since last time
     local s = store()
     if manifest.revision ~= cfg.revision then

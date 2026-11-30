@@ -5,9 +5,11 @@ your Kindle home screen. Tap it and you get:
 
 - **Sync now** (or **Connect to my website** the first time): connect once and it stays connected. The home screen always says whether you are connected and when it last synced, and Alaa OS syncs by itself each time it opens (if Wi-Fi is already on). It pulls new wallpapers and books and applies the settings you chose on your control website
   (repository **kindleos**, the website for this project). No cable and no SSH after the first install.
+- **Notes**: write notes on the Kindle or on the website's Notes tab; they sync both ways (the newest edit wins; a deleted note stays deleted). Notes are plain text, so keep secrets out of them.
+- **Status**: swipe down from the top (or up from the bottom) for the time, date, battery, Wi-Fi, free space and brightness.
 - **Games**: Chess against the computer (Easy, Medium, Hard) or with a friend: two players, pass the Kindle.
 - **Wallpapers**: your own pictures as the sleep screen.
-- **My library**: your own simple library, not KOReader's file browser. Shelves for **Books**, **Manga and comics** (what the sync downloaded) and **Apps** (games). Tap a title and it opens; leave the book and you are back in your library. The last row, *KOReader file browser*, is there if you ever want all files.
+- **My library**: your own library as a grid of covers (not KOReader's file browser). Tabs for **Books**, **Manga** and **Apps**; a search button (top left); sorting (A-Z, newest, last read); reading progress under each book; files named like "One Piece ch 1, ch 2..." are grouped into one series. Covers come from KOReader's cover extractor when it is available, otherwise you see the title's letters. Tap a book to open it; leave the book and you are back here. **All files** opens KOReader's file browser.
 - **Status panel**: swipe down from the top (or up from the bottom) on Alaa OS screens for the time, date, battery, Wi-Fi, free space and the brightness (-, +, On/Off).
 - **Update**: updates Alaa OS itself, but **only when you press it**. Alaa OS never checks for or installs updates on its own.
 

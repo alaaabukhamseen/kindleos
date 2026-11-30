@@ -120,6 +120,7 @@ function U.summary_lines(r)
     if #r.later > 0 then add("Used from next time: " .. table.concat(r.later, ", ")) end
     if #r.restart_needed > 0 then add("Needs a KOReader restart: " .. table.concat(r.restart_needed, ", ")) end
     if r.wallpaper then add("Sleep screen: " .. r.wallpaper) end
+    if r.notes_line then add(r.notes_line) end
     for _, f in ipairs(r.failed) do add("Problem: " .. f.name .. ": " .. f.error) end
     return lines
 end
