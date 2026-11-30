@@ -46,7 +46,9 @@ if variant == "real":
     shutil.rmtree(work, ignore_errors=True)
     print("published real release 99.1.0")
     sys.exit(0)
-version = {"older": "0.1.0", "same": "0.2.0", "lyingversion": "99.0.1"}.get(variant, GOOD_VERSION)
+import re as _re
+installed = _re.search(r'"([0-9.]+)"', (plugin_src / "alaaos/version.lua").read_text()).group(1)
+version = {"older": "0.0.1", "same": installed, "lyingversion": "99.0.1"}.get(variant, GOOD_VERSION)
 top = f"alaaos-{version}"
 
 files = {}  # relative path inside alaaos.koplugin -> bytes

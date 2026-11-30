@@ -53,6 +53,7 @@ local APPLIERS = {
         save("low_pan_rate", v)
         return "applied"
     end,
+    screensaver_show_message = function(v) save("screensaver_show_message", v); return "applied" end,
     auto_suspend_timeout_seconds = function(v) save("auto_suspend_timeout_seconds", v); return "restart" end,
     copt_font_size = function(v) save("copt_font_size", v); return "later" end,
     language = function(v) save("language", v); return "restart" end,

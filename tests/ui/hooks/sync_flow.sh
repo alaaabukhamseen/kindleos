@@ -22,7 +22,7 @@ pre() {
     EVIL_PID=$!
     for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:3055/ && break; sleep 0.1; done
     curl -s -X PUT -u "kindle:$ADMIN_PW" -H 'Content-Type: application/json' http://127.0.0.1:3055/api/config -d '{
-      "settings": {"night_mode": true, "full_refresh_count": 9, "copt_font_size": 28, "language": "ar", "auto_suspend_timeout_seconds": 1200, "alaaos_auto_sync": true},
+      "settings": {"night_mode": true, "full_refresh_count": 9, "copt_font_size": 28, "language": "ar", "auto_suspend_timeout_seconds": 1200, "alaaos_auto_sync": true, "screensaver_show_message": true},
       "wallpaper": {"mode": "single", "single": "b_two.png"}}' > "$SITE_DATA/seed-config.json"
     rm -f /tmp/alaaos_evil_probe
     export ALAAOS_SITE=http://127.0.0.1:3055 ALAAOS_EVIL=http://127.0.0.1:3056 ALAAOS_SITE_DATA="$SITE_DATA" \

@@ -104,7 +104,7 @@ button; pressing it turns the board to face the next player. The game is saved a
 - Books and manga go to `Alaa Library/Books` and `Alaa Library/Manga` inside KOReader's home folder (`/mnt/us` on a Kindle);
   wallpapers go to `koreader/alaaos/wallpapers/`.
 - It **never deletes or overwrites** anything: a file with the same name is left alone. Downloads are written to `.part` first.
-- It applies only the settings in `alaaos.koplugin/alaaos/settings_schema.json` (8 of them), and only when you changed them on the
+- It applies only the settings in `alaaos.koplugin/alaaos/settings_schema.json` (9 of them), and only when you changed them on the
   website since the last sync. Everything that arrives from the website is checked first (file names, shelves, sizes, values).
 - Apps are never installed automatically.
 
