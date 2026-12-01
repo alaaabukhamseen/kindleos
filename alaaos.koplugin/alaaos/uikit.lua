@@ -71,4 +71,17 @@ function UIKit.heading(text, width)
     }
 end
 
+--- Swipe down from the top (or up from the bottom) shows the status panel on this screen; every other swipe goes to the
+--- screen's own onSwipe as before. Call once at the end of a screen's init. (The new screens use this.)
+function UIKit.with_status_swipe(widget)
+    local full = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    widget.ges_events = widget.ges_events or {}
+    widget.ges_events.Swipe = { GestureRange:new{ ges = "swipe", range = full } }
+    local own = widget.onSwipe
+    widget.onSwipe = function(self_, arg, ges)
+        if require("alaaos.statuspanel").maybe_show(ges) then return true end
+        if own then return own(self_, arg, ges) end
+    end
+end
+
 return UIKit

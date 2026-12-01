@@ -12,4 +12,32 @@ return {
             UIManager:show(ChessScreen:new{})
         end,
     },
+    {
+        id = "checkers",
+        name = _("Checkers"),
+        open = function()
+            UIManager:show(require("alaaos.checkers.screen"):new{})
+        end,
+    },
+    {
+        id = "hangman",
+        name = _("Hangman"),
+        open = function()
+            UIManager:show(require("alaaos.hangman.screen"):new{})
+        end,
+    },
+    {
+        id = "barra",
+        name = "برا السالفة",
+        open = function()
+            require("alaaos.barra.screen").start()
+        end,
+    },
+    {
+        id = "mafia",
+        name = _("Mafia"),
+        open = function()
+            require("alaaos.mafia.screen").start()
+        end,
+    },
 }
