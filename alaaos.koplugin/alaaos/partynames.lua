@@ -43,7 +43,11 @@ function Names.ask(count, language, on_done)
     local remembered = G_reader_settings:readSetting("alaaos_party_names")
     local prefill = type(remembered) == "table" and table.concat(remembered, "\n") or ""
     local dialog
+    -- the typing box opens with the keyboard of the game's language (Arabic or English); the globe key switches
+    local Keyboard = require("alaaos.keyboard")
+    local previous_layout = Keyboard.use(language == "ar" and "ar" or "en")
     local function done(text)
+        Keyboard.restore(previous_layout)
         UIManager:close(dialog)
         local list = {}
         for piece in (text or ""):gsub("،", ","):gsub("[\r\n]", ","):gmatch("[^,]+") do

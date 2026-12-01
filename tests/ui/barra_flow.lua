@@ -19,6 +19,18 @@ H.step(0.5, function()
     H.dismiss_popups()
     G_reader_settings:delSetting("alaaos_party_names")
     local old = H.find("alaaos_home"); if old then UIManager:close(old) end
+    -- the typing box for Arabic names opens with the Arabic keyboard, and gives the old layout back afterwards
+    G_reader_settings:saveSetting("keyboard_layout", "en")
+    G_reader_settings:saveSetting("keyboard_layouts", { "en" })
+    local dlg = require("alaaos.partynames").ask(3, "ar", function(names) H.names_ar = names end)
+    H.check("Arabic names: the Arabic keyboard is chosen", G_reader_settings:readSetting("keyboard_layout"), "ar")
+    H.check("Arabic is in the globe key's list", (function() for _, l in ipairs(G_reader_settings:readSetting("keyboard_layouts")) do if l == "ar" then return true end end end)(), true)
+    H.check("English stays in the list", G_reader_settings:readSetting("keyboard_layouts")[1], "en")
+    dlg:setInputText("ريان\nسارة")
+    H.shot("119_names_arabic")
+    dlg.buttons[1][2].callback()
+    H.check("the layout is given back after the names", G_reader_settings:readSetting("keyboard_layout"), "en")
+    H.check("Arabic names were typed", H.names_ar[1] .. "|" .. H.names_ar[2] .. "|" .. H.names_ar[3], "ريان|سارة|لاعب 3")
     for _, g in ipairs(Games) do if g.id == "barra" then g.open() end end
 end)
 H.step(0.4, function()

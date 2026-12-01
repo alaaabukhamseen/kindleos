@@ -28,6 +28,7 @@ local Home = InputContainer:extend{
 }
 
 function Home:init()
+    pcall(function() require("alaaos.keyboard").enable_arabic_once() end) -- the globe key gets Arabic, once
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
     local pad = Screen:scaleBySize(16)
