@@ -87,6 +87,57 @@ function Panel:lightText()
     return string.format(_("Brightness %d / %d"), st.on and st.level or st.min, st.max)
 end
 
+function Panel:night_on()
+    return G_reader_settings ~= nil and G_reader_settings:isTrue("night_mode") or false
+end
+
+--- Invert the screen now. KOReader's own night-mode handler does the whole job (invert, setting, full-refresh
+--- rate, a reader's colour cache), so ask it first; if nothing is listening, do the same steps here.
+function Panel.toggle_night_mode()
+    local on = Panel:night_on()
+    local Event = require("ui/event")
+    pcall(function() UIManager:broadcastEvent(Event:new("SetNightMode", not on)) end)
+    if Panel:night_on() == on then -- no handler took it: do what KOReader does itself
+        pcall(function() Screen:toggleNightMode() end)
+        UIManager:ToggleNightMode(not on)
+        if G_reader_settings then
+            G_reader_settings:saveSetting("night_mode", not on)
+            G_reader_settings:flush()
+        end
+        -- a book underneath keeps a cache of its colours: clear it, or the page would come back with the old ones
+        pcall(function()
+            local ReaderUI = require("apps/reader/readerui")
+            local ui = ReaderUI.instance
+            if ui and ui.document and ui.document.provider == "crengine" then ui.document:resetCallCache() end
+        end)
+        UIManager:setDirty("all", "full")
+    end
+    return Panel:night_on()
+end
+
+function Panel:nightText()
+    return _("Dark mode") .. ": " .. (Panel:night_on() and _("On") or _("Off"))
+end
+
+function Panel:wifiText()
+    local state = _("unknown")
+    pcall(function()
+        local NetworkMgr = require("ui/network/manager")
+        if NetworkMgr:isOnline() then state = _("connected")
+        elseif NetworkMgr:isWifiOn() then state = _("on")
+        else state = _("off") end
+    end)
+    return _("Wi-Fi") .. ": " .. state
+end
+
+--- Turn Wi-Fi on or off. Returns true when the switch could be pressed.
+function Panel.toggle_wifi()
+    return pcall(function()
+        local NetworkMgr = require("ui/network/manager")
+        if NetworkMgr:isWifiOn() then NetworkMgr:toggleWifiOff() else NetworkMgr:toggleWifiOn() end
+    end)
+end
+
 function Panel:init()
     local sw = Screen:getWidth()
     local L = Panel.lines()
@@ -107,15 +158,10 @@ function Panel:init()
         VerticalSpan:new{ width = pad },
     }
     -- brightness row, only on devices with a front light
-    self.light_row = nil
     if Panel.light_state() then
-        local function refresh()
-            self.light_label:setText(self:lightText())
-            UIManager:setDirty(self, "ui")
-        end
         local function btn(label, fn, w)
             return Button:new{ text = label, width = math.floor(sw * (w or 0.15)), bordersize = Size.border.thick, radius = Screen:scaleBySize(10),
-                text_font_size = 30, callback = function() fn(); refresh() end, show_parent = self }
+                text_font_size = 30, callback = function() fn(); self:refresh_controls() end, show_parent = self }
         end
         self.light_label = Button:new{ text = self:lightText(), bordersize = 0, width = math.floor(sw * 0.36), text_font_size = 24,
             callback = function() end, show_parent = self }
@@ -130,6 +176,21 @@ function Panel:init()
         body[#body + 1] = self.light_row
         body[#body + 1] = VerticalSpan:new{ width = pad }
     end
+    -- quick switches: Wi-Fi and dark mode
+    self.wifi_btn = Button:new{ text = self:wifiText(), width = math.floor(sw * 0.46), bordersize = Size.border.thick,
+        radius = Screen:scaleBySize(10), text_font_size = 24,
+        callback = function() Panel.toggle_wifi(); self:refresh_controls(true) end, show_parent = self }
+    self.night_btn = Button:new{ text = self:nightText(), width = math.floor(sw * 0.46), bordersize = Size.border.thick,
+        radius = Screen:scaleBySize(10), text_font_size = 24,
+        callback = function() Panel.toggle_night_mode(); self:refresh_controls(true) end, show_parent = self }
+    self.switch_row = HorizontalGroup:new{
+        align = "center",
+        self.wifi_btn,
+        HorizontalSpan:new{ width = Screen:scaleBySize(8) },
+        self.night_btn,
+    }
+    body[#body + 1] = self.switch_row
+    body[#body + 1] = VerticalSpan:new{ width = pad }
     self.frame = FrameContainer:new{
         background = Blitbuffer.COLOR_WHITE, bordersize = Size.border.thick, radius = 0, padding = 0, margin = 0,
         width = sw, CenterContainer:new{ dimen = Geom:new{ w = sw, h = body:getSize().h }, body },
@@ -141,11 +202,25 @@ function Panel:init()
                         Swipe = { GestureRange:new{ ges = "swipe", range = full } } }
 end
 
---- A tap on the brightness buttons must reach them; a tap anywhere else closes the panel.
-function Panel:onTap(arg, ges)
-    local r = self.light_row and self.light_row.dimen
-    local p = ges and ges.pos
-    if r and p and p.x >= r.x and p.x < r.x + r.w and p.y >= r.y and p.y < r.y + r.h then return false end
+--- Redraw the labels of the controls (brightness, Wi-Fi, dark mode). wifi_delay: look again in 3 s, because the
+--- Kindle takes a moment before Wi-Fi really says "connected".
+function Panel:refresh_controls(wifi_delay)
+    if self.light_label then self.light_label:setText(self:lightText()) end
+    if self.wifi_btn then self.wifi_btn:setText(self:wifiText(), self.wifi_btn.width) end
+    if self.night_btn then self.night_btn:setText(self:nightText(), self.night_btn.width) end
+    UIManager:setDirty(self, "ui")
+    if wifi_delay and not self._wifi_wait then
+        self._wifi_wait = true
+        UIManager:scheduleIn(3, function()
+            self._wifi_wait = false
+            if not self.closed then self:refresh_controls() end
+        end)
+    end
+end
+
+--- A tap on the brightness or switch buttons must reach them (KOReader gives it to the button first); a tap anywhere
+--- else closes the panel.
+function Panel:onTap()
     return self:close()
 end
 
@@ -156,7 +231,7 @@ function Panel:update()
     self.w_date:setText(L.date)
     self.w_status:setText(L.battery .. "      " .. L.wifi)
     self.w_storage:setText(L.storage)
-    UIManager:setDirty(self, "ui")
+    self:refresh_controls()
 end
 
 --- While the panel is open it refreshes itself every 20 seconds.

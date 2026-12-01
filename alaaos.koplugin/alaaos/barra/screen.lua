@@ -139,7 +139,7 @@ end
 
 function Barra:askCategory()
     local buttons = { { text = self:t("random"), callback = function() self.category_index = nil; self:deal() end } }
-    for i, c in ipairs(Logic.CATEGORIES[self.lang]) do
+    for i, c in ipairs(Logic.categories(self.lang)) do
         buttons[#buttons + 1] = { text = self.lang == "ar" and (RLM .. c.name) or c.name, callback = function() self.category_index = i; self:deal() end }
     end
     self:page{ body = self:t("pick_category"), buttons = buttons, columns = 2 }

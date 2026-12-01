@@ -32,13 +32,30 @@ Logic.CATEGORIES = {
     },
 }
 
+--- The category lists for a language: the ones the website sent, or the built-in ones.
+--- The website sends { category =, words = } while the built-in lists use { name =, words = }; both become { name =, words = }.
+function Logic.categories(language)
+    local ok, packs = pcall(require, "alaaos.wordpacks")
+    if ok then
+        local list = packs.lists("barra", language)
+        if list and #list > 0 then
+            local out = {}
+            for i, c in ipairs(list) do
+                out[i] = { name = c.name or c.category, words = c.words }
+            end
+            return out
+        end
+    end
+    return Logic.CATEGORIES[language]
+end
+
 --- A new round. language: "ar" or "en". category_index: 1..8, or nil for a random one. rng is math.random by default.
 --- Returns { n =, language =, category =, word =, choices_from =, outsider = <player number> }.
 function Logic.deal(n, category_index, rng, language)
     assert(n >= Logic.MIN_PLAYERS and n <= Logic.MAX_PLAYERS, "players")
     rng = rng or math.random
     language = language or "ar"
-    local list = Logic.CATEGORIES[language]
+    local list = Logic.categories(language)
     local cat = list[category_index or rng(#list)]
     return { n = n, language = language, category = cat.name, word = cat.words[rng(#cat.words)], words = cat.words, outsider = rng(n) }
 end

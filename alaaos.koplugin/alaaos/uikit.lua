@@ -7,6 +7,8 @@ local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local Size = require("ui/size")
 local TextWidget = require("ui/widget/textwidget")
@@ -60,6 +62,54 @@ function Tile:onTap()
 end
 
 UIKit.Tile = Tile
+
+--- A wide tappable row: an icon on the left, a title and a smaller line, and something short on the right
+--- (a percentage, "Finished", ...). Same quick inverted flash as a tile. opts: icon, title, subtitle, right, width, height, callback.
+local Row = InputContainer:extend{ icon = "", title = "", subtitle = "", right = "", width = 0, height = 0, callback = nil }
+
+function Row:init()
+    self.dimen = Geom:new{ w = self.width, h = self.height }
+    local inner_h = self.height - 2 * Size.border.thick
+    local gap = Screen:scaleBySize(10)
+    local icon_w = Screen:scaleBySize(56)
+    local right_w = Screen:scaleBySize(88)
+    local text_w = math.max(40, self.width - 2 * Size.border.thick - icon_w - right_w - 2 * gap)
+    local icon = TextWidget:new{ text = self.icon, face = Font:getFace("cfont", 40) }
+    self.title_w = TextWidget:new{ text = self.title, face = Font:getFace("cfont", 28), bold = true, max_width = text_w }
+    self.subtitle_w = TextWidget:new{ text = self.subtitle, face = Font:getFace("cfont", 22), max_width = text_w }
+    self.right_w = TextWidget:new{ text = self.right, face = Font:getFace("cfont", 26), bold = true }
+    local inner = HorizontalGroup:new{
+        align = "center",
+        CenterContainer:new{ dimen = Geom:new{ w = icon_w, h = inner_h }, icon },
+        HorizontalSpan:new{ width = gap },
+        CenterContainer:new{ dimen = Geom:new{ w = text_w, h = inner_h },
+            VerticalGroup:new{ align = "left", self.title_w, VerticalSpan:new{ width = Screen:scaleBySize(4) }, self.subtitle_w } },
+        HorizontalSpan:new{ width = gap },
+        CenterContainer:new{ dimen = Geom:new{ w = right_w, h = inner_h }, self.right_w },
+    }
+    self.frame = FrameContainer:new{
+        bordersize = Size.border.thick, radius = Screen:scaleBySize(14), padding = 0, margin = 0,
+        background = Blitbuffer.COLOR_WHITE, inner,
+    }
+    self[1] = self.frame
+    self.ges_events = { Tap = { GestureRange:new{ ges = "tap", range = self.dimen } } }
+end
+
+function Row:onTap()
+    if self.busy then return true end
+    self.busy = true
+    self.frame.invert = true
+    UIManager:setDirty(self, "fast", self.dimen)
+    UIManager:scheduleIn(0.15, function()
+        self.frame.invert = false
+        self.busy = false
+        UIManager:setDirty(self, "ui", self.dimen)
+        if self.callback then self.callback() end
+    end)
+    return true
+end
+
+UIKit.Row = Row
 
 --- A section label like "SHELVES", in small bold text with a rule under it.
 function UIKit.heading(text, width)

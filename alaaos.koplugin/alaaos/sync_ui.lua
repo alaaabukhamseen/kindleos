@@ -1,7 +1,10 @@
 -- Alaa OS > Sync with my website
 local ButtonDialog = require("ui/widget/buttondialog")
+local ConfirmBox = require("ui/widget/confirmbox")
 local InfoMessage = require("ui/widget/infomessage")
+local JSON = require("json")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
+local Net = require("alaaos.net")
 local NetworkMgr = require("ui/network/manager")
 local Notification = require("ui/widget/notification")
 local Sync = require("alaaos.sync")
@@ -113,12 +116,56 @@ function UI.sync_now(after)
     NetworkMgr:runWhenOnline(function() UI.run({ after = after }) end)
 end
 
+--- A short yes/no: is the website reachable, and does it accept the Kindle password? It downloads nothing.
+function UI.check()
+    local cfg = Sync.config()
+    if not Sync.is_configured() then
+        return UI.setup(function() UI.check() end)
+    end
+    if UI._checking then return end
+    UI._checking = true
+    local host = U.host_of(cfg.server) or cfg.server
+    local started = os.time()
+    local wait = InfoMessage:new{ text = string.format(_("Checking %s..."), host) }
+    UIManager:show(wait)
+    UIManager:forceRePaint()
+    local function finish(text)
+        UI._checking = false
+        UIManager:close(wait)
+        UIManager:show(InfoMessage:new{ text = text, timeout = 8 })
+    end
+    local code, __, chunks = Net.request(cfg, "GET", cfg.server .. "/api/sync/ping", { block = 10, total = 15 })
+    local took = math.max(0, os.time() - started)    if code == 200 then
+        local ok, data = pcall(JSON.decode, table.concat(chunks))
+        if ok and type(data) == "table" and data.ok == true then
+            return finish(string.format(_("Connected to %s.\nThe website answers and your Kindle password is right (%d s)."), host, took))
+        end
+        return finish(_("The website answered, but not in a way Alaa OS understands. Update the website or Alaa OS."))
+    end
+    local wifi_off = false
+    pcall(function() wifi_off = not NetworkMgr:isWifiOn() end)
+    if type(code) ~= "number" and wifi_off then
+        UI._checking = false
+        UIManager:close(wait)
+        return UIManager:show(ConfirmBox:new{
+            text = string.format(_("Could not reach %s.\n\nWi-Fi is off. Turn it on and check again?"), host),
+            ok_text = _("Turn on Wi-Fi"),
+            cancel_text = _("Not now"),
+            ok_callback = function()
+                NetworkMgr:turnOnWifiAndWaitForConnection(function() UI.check() end)
+            end,
+        })
+    end
+    finish(string.format(_("Could not check %s.\n%s"), host, Net.describe(code)))
+end
+
 function UI.open()
     local dialog
     dialog = ButtonDialog:new{
         title = _("Website connection") .. "\n" .. UI.status_text(),
         title_align = "center",
         buttons = {
+            { { text = _("Check connection"), callback = function() UIManager:close(dialog); UI.check() end } },
             { { text = _("Sync now"), callback = function() UIManager:close(dialog); UI.sync_now() end } },
             { { text = _("Change website or password"), callback = function() UIManager:close(dialog); UI.setup() end } },
             { { text = _("What happened last time"), callback = function()

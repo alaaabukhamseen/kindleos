@@ -23,6 +23,14 @@ function AlaaOS:init()
     self.ui.menu:registerToMainMenu(self)
     -- only in the file browser, never while a book is open
     if self.ui.document then return end
+    -- a book opened from the Continue reading row was just closed: back to Alaa OS, not the file browser
+    local Home = package.loaded["alaaos.home"]
+    if Home and Home.return_after_reading then
+        Home.return_after_reading = false
+        opened_this_session = true
+        UIManager:nextTick(function() self:openHome() end)
+        return
+    end
     -- a book opened from My library was just closed: go back to the library, not to the file browser
     local Library = package.loaded["alaaos.library"]
     if Library and Library.return_after_reading then

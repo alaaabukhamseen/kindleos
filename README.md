@@ -3,14 +3,15 @@
 A home screen and tools for a jailbroken Kindle (Paperwhite 4), running inside KOReader. It adds a book called **Alaa OS** to
 your Kindle home screen. Tap it and you get:
 
-- **Sync now** (or **Connect to my website** the first time): connect once and it stays connected. The home screen always says whether you are connected and when it last synced, and Alaa OS syncs by itself each time it opens (if Wi-Fi is already on). It pulls new wallpapers and books and applies the settings you chose on your control website
-  (repository **kindleos**, the website for this project). No cable and no SSH after the first install.
+- **Sync now** (or **Connect to my website** the first time): connect once and it stays connected. The home screen always says whether you are connected and when it last synced, and Alaa OS syncs by itself each time it opens (if Wi-Fi is already on). It pulls new wallpapers, books and word lists and applies the settings you chose on your control website
+  (repository **kindleos**, the website for this project). No cable and no SSH after the first install. **Check connection** in the connection menu tells you in a few seconds whether the website answers and your password is right.
 - **Notes**: write notes on the Kindle or on the website's Notes tab; they sync both ways (the newest edit wins; a deleted note stays deleted). Notes are plain text, so keep secrets out of them.
 - **Status**: swipe down from the top (or up from the bottom) for the time, date, battery, Wi-Fi, free space and brightness.
-- **Games**: **Chess** and **Checkers** against the computer (Easy, Medium, Hard) or with a friend (pass the Kindle); **Hangman** in Arabic or English; **برا السالفة** and **Mafia**, both in Arabic or English, for groups passing the Kindle around. You can type the players' names once ("Give the Kindle to Rayan" / "اعطي الجوال لريان"); the Kindle remembers them. In برا السالفة one player is outside and does not know the word; everyone votes secretly, and then the outsider, caught or not, must pick the word from 8 choices. In Mafia (5 to 12 players) the Kindle deals the secret roles and plays the narrator: mafia, doctor, detective and citizens.
+- **Games**: **Chess** and **Checkers** against the computer (Easy, Medium, Hard) or with a friend (pass the Kindle); **Hangman** in Arabic or English; **برا السالفة** and **Mafia**, both in Arabic or English, for groups passing the Kindle around. You can type the players' names once ("Give the Kindle to Rayan" / "اعطي الجوال لريان"); the Kindle remembers them. In برا السالفة one player is outside and does not know the word; everyone votes secretly, and then the outsider, caught or not, must pick the word from 8 choices. In Mafia (5 to 12 players) the Kindle deals the secret roles and plays the narrator: mafia, doctor, detective and citizens. The word lists come from the website's **Words** tab, so adding words needs no new version: they arrive at the next sync.
 - **Wallpapers**: your own pictures as the sleep screen.
+- **Continue reading**: a wide row on the home screen with the book you were last reading and how far you got. One tap opens it, and leaving the book comes back here. With no book started yet the row opens My library.
 - **My library**: your own library as a grid of covers (not KOReader's file browser). Tabs for **Books**, **Manga** and **Apps**; a search button (top left); sorting (A-Z, newest, last read); reading progress under each book; files named like "One Piece ch 1, ch 2..." are grouped into one series. Covers come from KOReader's cover extractor when it is available, otherwise you see the title's letters. Tap a book to open it; leave the book and you are back here. **All files** opens KOReader's file browser.
-- **Status panel**: swipe down from the top (or up from the bottom) on Alaa OS screens for the time, date, battery, Wi-Fi, free space and the brightness (-, +, On/Off).
+- **Status panel**: swipe down from the top (or up from the bottom) on Alaa OS screens for the time, date, battery, Wi-Fi, free space, the brightness (-, +, On/Off), and switches for **Wi-Fi** and **dark mode**.
 - **Update**: updates Alaa OS itself, but **only when you press it**. Alaa OS never checks for or installs updates on its own.
 
 No internet is needed for chess or wallpapers, and no engine file for chess.
@@ -43,7 +44,7 @@ Turn Wi-Fi SSH off in Jobman afterwards; after this one install you do not need 
 
 ## Updates (only when you press Update)
 
-Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.3.5 - Update** at the bottom of the home screen, then **Check for an update**.
+Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.6.0 - Update** at the bottom of the home screen, then **Check for an update**.
 The Kindle looks at the newest **GitHub release of this repository** (no website, no setup, no password). If a newer version is
 there, you are asked "Update now?"; only if you say yes does anything change.
 
@@ -93,7 +94,8 @@ alaaos.koplugin/        the plugin (copied to koreader/plugins/ on the Kindle)
   alaaos/games.lua      list of games  <- add new games here
   alaaos/chess/         rules.lua, game.lua, ai.lua (plain Lua), boardwidget.lua, screen.lua
   alaaos/checkers/      rules.lua, ai.lua (plain Lua), screen.lua
-  alaaos/hangman/, barra/, mafia/   logic.lua (plain Lua, tested without KOReader), screen.lua; words in hangman/words.lua and barra/logic.lua
+  alaaos/hangman/, barra/, mafia/   logic.lua (plain Lua, tested without KOReader), screen.lua; built-in words in hangman/words.lua and barra/logic.lua (the website's copies win once synced, see alaaos/wordpacks.lua)
+  alaaos/continue.lua   the "Continue reading" row (last book + progress)
   alaaos/partyui.lua    the one page style (title, text, buttons) the party games use
   alaaos/wallpapers.lua, wallpapers_ui.lua    sleep-screen wallpapers
   alaaos/sync.lua, sync_ui.lua, syncutil.lua, net.lua, settings_apply.lua, settings_schema.json    sync with the website

@@ -225,7 +225,26 @@ function Sync.run(progress)
         end
     end
 
-    -- 1b. notes (a problem here is only mentioned: it never makes the sync "fail")
+    -- 1b. the games' words, only when the website's copy changed (a problem is mentioned, never fatal)
+    local packs_info = manifest.wordpacks
+    if type(packs_info) == "table" and type(packs_info.revision) == "string" and packs_info.revision ~= "" then
+        local W = require("alaaos.wordpacks")
+        if W.revision() ~= packs_info.revision then
+            local wcode, _, wchunks = request(cfg, "GET", cfg.server .. "/api/wordpacks", { block = 20, total = 40 })
+            if wcode == 200 then
+                local saved, why = W.save(table.concat(wchunks), packs_info.revision)
+                if saved then
+                    r.notes[#r.notes + 1] = "The games' words were updated from the website."
+                else
+                    r.notes[#r.notes + 1] = "The games' words were left as they were (" .. tostring(why) .. ")."
+                end
+            else
+                r.notes[#r.notes + 1] = "The games' words were not updated: " .. describe(wcode)
+            end
+        end
+    end
+
+    -- 1c. notes (a problem here is only mentioned: it never makes the sync "fail")
     local notes_ok, notes_res, notes_err = pcall(function() return require("alaaos.notes").sync(cfg) end)
     if notes_ok and notes_res then
         if notes_res.received > 0 or notes_res.sent > 0 then

@@ -68,6 +68,13 @@ function U.check_manifest(m)
     if m.wallpaper.mode == "single" and type(m.wallpaper.single) ~= "string" then return false, "bad wallpaper setting" end
     if type(m.files) ~= "table" then return false, "no file list" end
     if #m.files > 5000 then return false, "too many files" end
+    -- optional: the fingerprint of the games' words (the words themselves are checked separately when downloaded)
+    if m.wordpacks ~= nil then
+        if type(m.wordpacks) ~= "table" or type(m.wordpacks.revision) ~= "string"
+            or #m.wordpacks.revision == 0 or #m.wordpacks.revision > 64 then
+            return false, "bad word packs"
+        end
+    end
     return true
 end
 

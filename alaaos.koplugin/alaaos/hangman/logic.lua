@@ -75,11 +75,22 @@ end
 function Logic.lost(g) return g.wrong >= Logic.MAX_WRONG end
 function Logic.over(g) return Logic.lost(g) or Logic.won(g) end
 
+--- The words the website sent for this language, or the built-in list. The website's list wins when it exists.
+local PACK_LANG = { english = "en", arabic = "ar" }
+
+function Logic.lists(language)
+    local ok, packs = pcall(require, "alaaos.wordpacks")
+    if ok then
+        local list = packs.lists("hangman", PACK_LANG[language] or language)
+        if list and #list > 0 then return list end
+    end
+    return require("alaaos.hangman.words")[language]
+end
+
 --- A random word: { word =, category = }. category_index (optional) picks one list; rng is math.random by default.
 function Logic.pick(language, category_index, rng)
-    local Words = require("alaaos.hangman.words")
     rng = rng or math.random
-    local lists = Words[language]
+    local lists = Logic.lists(language)
     local list = lists[category_index or rng(#lists)]
     return { word = list.words[rng(#list.words)], category = list.category }
 end

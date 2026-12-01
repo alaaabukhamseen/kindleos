@@ -67,10 +67,26 @@ function Home:init()
         end,
         show_parent = self,
     }
-    -- 2 x 2 grid of big tiles
-    local gap = pad
+    -- Continue reading: the book last opened, with its progress. With no book yet it opens My library instead.
+    local book = require("alaaos.continue").current()
+    local percent = ""
+    if book then
+        if book.done then percent = _("Finished")
+        elseif book.percent then percent = string.format("%d%%", math.floor(book.percent * 100 + 0.5)) end
+    end
+    self.continue_row = UIKit.Row:new{
+        icon = I.book,
+        title = book and book.title or _("Continue reading"),
+        subtitle = book and _("Continue reading") or _("Tap to open My library"),
+        right = percent,
+        width = sw - 2 * pad,
+        height = Screen:scaleBySize(96),
+        callback = function() self:openContinue() end,
+    }
+    -- 2 x 3 grid of big tiles
+    local gap = Screen:scaleBySize(14)
     local tw = math.floor((sw - 2 * pad - gap) / 2)
-    local th = Screen:scaleBySize(135)
+    local th = Screen:scaleBySize(118)
     local function tile(icon, label, cb)
         return UIKit.Tile:new{ icon = icon, label = label, width = tw, height = th, callback = cb }
     end
@@ -101,6 +117,8 @@ function Home:init()
         align = "center",
         self.sync_button,
         VerticalSpan:new{ width = gap },
+        self.continue_row,
+        VerticalSpan:new{ width = gap },
         grid,
         VerticalSpan:new{ width = pad },
         self.update_button,
@@ -119,7 +137,7 @@ function Home:init()
             title,
             VerticalSpan:new{ width = pad },
             status_box,
-            VerticalSpan:new{ width = pad * 2 },
+            VerticalSpan:new{ width = pad },
             self.buttons,
         },
     }
@@ -139,6 +157,16 @@ function Home:refreshStatus()
     self.status:setText(require("alaaos.sync_ui").home_status())
     self.sync_button:setText(self:syncLabel(), self.sync_button.width)
     UIManager:setDirty(self, "ui")
+end
+
+--- The "Continue reading" row: open the last book, or My library when there is none yet.
+function Home:openContinue()
+    local Continue = require("alaaos.continue")
+    local book = Continue.current()
+    if not book then return require("alaaos.library").open{ home = self } end
+    UIManager:close(self)
+    UIManager:setDirty("all", "ui")
+    Continue.open(book.path)
 end
 
 function Home:openGames()
