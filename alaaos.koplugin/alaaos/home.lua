@@ -87,16 +87,16 @@ function Home:init()
     local gap = Screen:scaleBySize(14)
     local tw = math.floor((sw - 2 * pad - gap) / 2)
     local th = Screen:scaleBySize(118)
-    local function tile(icon, label, cb)
-        return UIKit.Tile:new{ icon = icon, label = label, width = tw, height = th, callback = cb }
+    local function tile(icon, label, cb, width)
+        return UIKit.Tile:new{ icon = icon, label = label, width = width or tw, height = th, callback = cb }
     end
     self.tiles = {
         tile(I.gamepad, _("Games"), function() self:openGames() end),
         tile(I.image, _("Wallpapers"), function() require("alaaos.wallpapers_ui").open() end),
         tile(I.book, _("My library"), function() require("alaaos.library").open{ home = self } end),
         tile(I.file, _("Notes"), function() require("alaaos.notes_ui").open() end),
-        tile(I.cog, _("Connection"), function() require("alaaos.sync_ui").open() end),
-        tile(I.clock, _("Status"), function() require("alaaos.statuspanel").show() end),
+        -- the last tile is alone on its row: as wide as the two above it
+        tile(I.cog, _("Connection"), function() require("alaaos.sync_ui").open() end, 2 * tw + gap),
     }
     local grid = VerticalGroup:new{
         align = "center",
@@ -104,7 +104,7 @@ function Home:init()
         VerticalSpan:new{ width = gap },
         HorizontalGroup:new{ self.tiles[3], HorizontalSpan:new{ width = gap }, self.tiles[4] },
         VerticalSpan:new{ width = gap },
-        HorizontalGroup:new{ self.tiles[5], HorizontalSpan:new{ width = gap }, self.tiles[6] },
+        self.tiles[5],
     }
     self.update_button = Button:new{
         text = string.format(_("Alaa OS %s  -  Update"), require("alaaos.version")),
@@ -178,6 +178,9 @@ function Home:openGames()
             callback = function()
                 UIManager:close(dialog)
                 game.open()
+                -- closing the menu only refreshed the menu's own corner of the e-ink screen: repaint all of it,
+                -- or the game shows in that corner and the rest still shows the home screen
+                UIManager:scheduleIn(0.2, function() UIManager:setDirty("all", "full") end)
             end,
         } }
     end

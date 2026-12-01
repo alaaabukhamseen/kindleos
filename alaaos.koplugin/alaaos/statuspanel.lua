@@ -113,6 +113,9 @@ function Panel.toggle_night_mode()
         end)
         UIManager:setDirty("all", "full")
     end
+    -- whichever way it was switched, repaint the whole screen once the change has settled (e-ink keeps old pixels
+    -- outside the panel otherwise)
+    UIManager:scheduleIn(0.2, function() UIManager:setDirty("all", "full") end)
     return Panel:night_on()
 end
 
@@ -275,6 +278,9 @@ function Panel.show()
     if Existing and Existing.name == "alaaos_status_panel" then return end
     local panel = Panel:new{}
     UIManager:show(panel)
+    -- a tap on the Status tile shows it from a timer, right after the tile's own flash: make sure the e-ink screen
+    -- really redraws the panel (the whole panel, not just the corner the tile covered)
+    UIManager:nextTick(function() UIManager:setDirty("all", "ui") end)
     panel:scheduleUpdate()
 end
 

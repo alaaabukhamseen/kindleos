@@ -6,7 +6,7 @@ your Kindle home screen. Tap it and you get:
 - **Sync now** (or **Connect to my website** the first time): connect once and it stays connected. The home screen always says whether you are connected and when it last synced, and Alaa OS syncs by itself each time it opens (if Wi-Fi is already on). It pulls new wallpapers, books and word lists and applies the settings you chose on your control website
   (repository **kindleos**, the website for this project). No cable and no SSH after the first install. **Check connection** in the connection menu tells you in a few seconds whether the website answers and your password is right.
 - **Notes**: write notes on the Kindle or on the website's Notes tab; they sync both ways (the newest edit wins; a deleted note stays deleted). Notes are plain text, so keep secrets out of them.
-- **Status**: swipe down from the top (or up from the bottom) for the time, date, battery, Wi-Fi, free space and brightness.
+- **Status**: there is no button; swipe down from the top (or up from the bottom) for the time, date, battery, Wi-Fi, free space and brightness.
 - **Games**: **Chess** and **Checkers** against the computer (Easy, Medium, Hard) or with a friend (pass the Kindle); **Hangman** in Arabic or English; **برا السالفة** and **Mafia**, both in Arabic or English, for groups passing the Kindle around. You can type the players' names once ("Give the Kindle to Rayan" / "اعطي الجوال لريان"); the Kindle remembers them. In برا السالفة one player is outside and does not know the word; everyone votes secretly, and then the outsider, caught or not, must pick the word from 8 choices. In Mafia (5 to 12 players) the Kindle deals the secret roles and plays the narrator: mafia, doctor, detective and citizens. The word lists come from the website's **Words** tab, so adding words needs no new version: they arrive at the next sync.
 - **Wallpapers**: your own pictures as the sleep screen.
 - **Continue reading**: a wide row on the home screen with the book you were last reading and how far you got. One tap opens it, and leaving the book comes back here. With no book started yet the row opens My library.
@@ -44,7 +44,7 @@ Turn Wi-Fi SSH off in Jobman afterwards; after this one install you do not need 
 
 ## Updates (only when you press Update)
 
-Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.6.1 - Update** at the bottom of the home screen, then **Check for an update**.
+Nothing updates by itself. In Alaa OS, tap **Alaa OS 0.6.2 - Update** at the bottom of the home screen, then **Check for an update**.
 The Kindle looks at the newest **GitHub release of this repository** (no website, no setup, no password). If a newer version is
 there, you are asked "Update now?"; only if you say yes does anything change.
 

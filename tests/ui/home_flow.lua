@@ -59,6 +59,11 @@ H.step(0.2, function()
     H.check("KOReader keeps at most 4 layouts: nothing is dropped", K.enable("ar"), false)
     G_reader_settings:saveSetting("keyboard_layouts", { "en", "ar" })
 end)
+H.step(0.2, function()
+    local home = H.find("alaaos_home")
+    H.check("the home screen has 5 tiles and no Status tile", #home.tiles, 5)
+    for _, t in ipairs(home.tiles) do H.check("no tile is called Status", t.label ~= "Status", true) end
+end)
 H.step(0.4, function()
     -- swipe down from the top edge: the status panel appears; a tap closes it
     local Geom = require("ui/geometry")
