@@ -164,4 +164,34 @@ H.step(0.3, function()
     H.shot("130_barra_ar_scores")
     PartyUI.close()
 end)
+-- the website allows many topics: they come in pages of 8, nothing runs off the screen
+H.step(0.3, function()
+    local many = {}
+    for i = 1, 20 do many[i] = { category = "Topic " .. i, words = { "w" .. i .. "a", "w" .. i .. "b" } } end
+    package.loaded["alaaos.wordpacks"] = { lists = function(game, lang) if game == "barra" and lang == "en" then return many end end }
+    local g = Barra.start{ language = "en", players = 4, names = { "A", "B", "C", "D" } }
+    g:askCategory()
+end)
+H.step(0.3, function()
+    H.check("page 1 has Random, 8 topics and More", #page().buttons, 10)
+    H.check("page 1 starts with Random", page().buttons[1].text, "Random")
+    H.check("page 1 has no Previous", button_with("Previous"), nil)
+    click(#page().buttons) -- More topics
+end)
+H.step(0.3, function()
+    H.check("page 2 shows topic 9 first", page().buttons[1].text, "Topic 9")
+    H.check("page 2 has 8 topics, Previous and More", #page().buttons, 10)
+    click(#page().buttons)
+end)
+H.step(0.3, function()
+    H.check("page 3 shows the last 4 topics", page().buttons[1].text .. ".." .. page().buttons[4].text, "Topic 17..Topic 20")
+    H.check("page 3 has no More", button_with("More"), nil)
+    H.check("page 3 has Previous", button_with("Previous") ~= nil, true)
+    click(1) -- Topic 17
+end)
+H.step(0.3, function()
+    package.loaded["alaaos.wordpacks"] = nil
+    H.check("choosing a topic on a later page deals that topic", has("Give the Kindle to"), true)
+    PartyUI.close()
+end)
 H.run()

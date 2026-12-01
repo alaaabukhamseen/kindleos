@@ -135,7 +135,8 @@ function UI.check()
         UIManager:show(InfoMessage:new{ text = text, timeout = 8 })
     end
     local code, __, chunks = Net.request(cfg, "GET", cfg.server .. "/api/sync/ping", { block = 10, total = 15 })
-    local took = math.max(0, os.time() - started)    if code == 200 then
+    local took = math.max(0, os.time() - started)
+    if code == 200 then
         local ok, data = pcall(JSON.decode, table.concat(chunks))
         if ok and type(data) == "table" and data.ok == true then
             return finish(string.format(_("Connected to %s.\nThe website answers and your Kindle password is right (%d s)."), host, took))

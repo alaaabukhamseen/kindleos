@@ -75,14 +75,47 @@ end
 function Logic.lost(g) return g.wrong >= Logic.MAX_WRONG end
 function Logic.over(g) return Logic.lost(g) or Logic.won(g) end
 
---- The words the website sent for this language, or the built-in list. The website's list wins when it exists.
 local PACK_LANG = { english = "en", arabic = "ar" }
 
+--- Can this word be played? Every letter must be on this language's keyboard (a space is shown, never guessed).
+--- "Spider-Man", "café", "R2D2" and "don't" cannot: the hyphen, accent, digit or apostrophe could never be guessed.
+function Logic.playable(word, language)
+    if type(word) ~= "string" then return false end
+    local alphabet = {}
+    for _, l in ipairs(Logic.ALPHABET[language] or {}) do alphabet[l] = true end
+    local letters = 0
+    for _, ch in ipairs(chars(word)) do
+        if ch ~= " " then
+            local key = Logic.normalize(ch)
+            if key ~= "" then
+                if not alphabet[key] then return false end
+                letters = letters + 1
+            end
+        end
+    end
+    return letters > 0
+end
+
+--- The website's lists with only the playable words (a category left empty is dropped), or nil when nothing is left.
+local function playable_lists(lists, language)
+    local out = {}
+    for _, cat in ipairs(lists) do
+        local words = {}
+        for _, w in ipairs(cat.words) do
+            if Logic.playable(w, language) then words[#words + 1] = w end
+        end
+        if #words > 0 then out[#out + 1] = { category = cat.category, words = words } end
+    end
+    if #out > 0 then return out end
+end
+
+--- The words the website sent for this language, or the built-in list. The website's list wins when it exists.
 function Logic.lists(language)
     local ok, packs = pcall(require, "alaaos.wordpacks")
     if ok then
         local list = packs.lists("hangman", PACK_LANG[language] or language)
-        if list and #list > 0 then return list end
+        local usable = list and #list > 0 and playable_lists(list, language)
+        if usable then return usable end
     end
     return require("alaaos.hangman.words")[language]
 end

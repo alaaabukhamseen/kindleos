@@ -54,6 +54,12 @@ function U.check_file(f)
     local ok, why = U.safe_name(f.name)
     if not ok then return false, why end
     if not is_int(f.size) or f.size < 0 or f.size > U.MAX_FILE_BYTES then return false, "bad size" end
+    -- optional: a SHA-256 of the file, so a damaged download is noticed (older websites send none)
+    if f.sha256 ~= nil then
+        if type(f.sha256) ~= "string" or #f.sha256 ~= 64 or not f.sha256:match("^[0-9a-f]+$") then
+            return false, "bad checksum"
+        end
+    end
     return true
 end
 
@@ -73,6 +79,13 @@ function U.check_manifest(m)
         if type(m.wordpacks) ~= "table" or type(m.wordpacks.revision) ~= "string"
             or #m.wordpacks.revision == 0 or #m.wordpacks.revision > 64 then
             return false, "bad word packs"
+        end
+    end
+    -- optional: the weather for the status panel (the website fetches it; the Kindle only stores it)
+    if m.weather ~= nil then
+        local is_none = type(m.weather) == "table" and m.weather.none == true
+        if not is_none and not require("alaaos.weather").clean(m.weather) then
+            return false, "bad weather"
         end
     end
     return true

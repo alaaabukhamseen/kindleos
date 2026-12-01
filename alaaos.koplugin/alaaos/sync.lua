@@ -87,6 +87,21 @@ local request, describe = Net.request, Net.describe
 -- ---------------------------------------------------------------------------------------------
 -- one file
 -- ---------------------------------------------------------------------------------------------
+--- Does this file hash to `expected` (lower-case hex SHA-256)? Returns true, or false + the reason.
+function Sync.file_has_sha256(path, expected)
+    local h = io.open(path, "rb")
+    if not h then return false, "could not check the download" end
+    local add = require("ffi/sha2").sha256()
+    while true do
+        local chunk = h:read(65536)
+        if not chunk then break end
+        add(chunk)
+    end
+    h:close()
+    if add() ~= expected then return false, "the download was damaged (checksum differs); it will be tried again next sync" end
+    return true
+end
+
 local function download(cfg, f, dest)
     local dir = dest:match("^(.*)/[^/]*$")
     util.makePath(dir)
@@ -112,6 +127,13 @@ local function download(cfg, f, dest)
     if lfs.attributes(part, "size") ~= f.size then
         os.remove(part)
         return false, "download was incomplete"
+    end
+    if f.sha256 then -- the website sent a fingerprint: a damaged download must never be kept
+        local same, why = Sync.file_has_sha256(part, f.sha256)
+        if not same then
+            os.remove(part)
+            return false, why
+        end
     end
     if lfs.attributes(dest, "mode") then -- appeared meanwhile: never replace
         os.remove(part)
@@ -159,6 +181,7 @@ local function send_report(cfg, r)
         applied = r.applied,
         restart_needed = r.restart_needed,
     }
+    pcall(function() body.wordpacks = require("alaaos.wordpacks").revision() end)
     pcall(function() body.koreader = require("version"):getShortVersion() end)
     local battery = require("alaaos.power").read()
     if battery then body.battery = battery.percent end
@@ -243,6 +266,16 @@ function Sync.run(progress)
             end
         end
     end
+
+    -- 1b2. the weather for the status panel (the website fetched it; a missing field changes nothing)
+    pcall(function()
+        local Weather = require("alaaos.weather")
+        if type(manifest.weather) == "table" and manifest.weather.none == true then
+            Weather.clear()
+        elseif manifest.weather ~= nil then
+            Weather.save(manifest.weather)
+        end
+    end)
 
     -- 1c. notes (a problem here is only mentioned: it never makes the sync "fail")
     local notes_ok, notes_res, notes_err = pcall(function() return require("alaaos.notes").sync(cfg) end)

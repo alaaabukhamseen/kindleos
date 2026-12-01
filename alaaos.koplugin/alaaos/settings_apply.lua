@@ -56,6 +56,14 @@ local APPLIERS = {
     screensaver_show_message = function(v) save("screensaver_show_message", v); return "applied" end,
     auto_suspend_timeout_seconds = function(v) save("auto_suspend_timeout_seconds", v); return "restart" end,
     copt_font_size = function(v) save("copt_font_size", v); return "later" end,
+    auto_open_next = function(v)
+        -- KOReader's own end-of-document action: open the next file in the folder, no question asked
+        save("auto_open_next", v)
+        save("end_document_action", v and "next_file" or "pop-up")
+        -- "next file" walks the folder in the file browser's order; name order keeps ch 2 before ch 10
+        if v then save("collate", "natural") end
+        return "applied"
+    end,
     language = function(v) save("language", v); return "restart" end,
     alaaos_open_on_start = function(v) save("alaaos_open_on_start", v); return "later" end,
     alaaos_auto_sync = function(v) save("alaaos_auto_sync", v); return "applied" end,

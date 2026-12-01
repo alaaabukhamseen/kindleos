@@ -47,6 +47,7 @@ function Panel.lines(now)
         if u.available then free = string.format("%.1f GB", u.available / 1073741824) end
     end)
     out.storage = _("Free space: ") .. free
+    pcall(function() out.weather = require("alaaos.weather").line(now) end)
     return out
 end
 
@@ -147,6 +148,7 @@ function Panel:init()
     end
     self.w_time, self.w_date = text(L.time, 64, true), text(L.date, 28)
     self.w_status, self.w_storage = text(L.battery .. "      " .. L.wifi, 26), text(L.storage, 26)
+    self.w_weather = text(L.weather or "", 26)
     local body = VerticalGroup:new{
         align = "center",
         VerticalSpan:new{ width = pad },
@@ -155,6 +157,7 @@ function Panel:init()
         VerticalSpan:new{ width = pad },
         self.w_status,
         self.w_storage,
+        self.w_weather,
         VerticalSpan:new{ width = pad },
     }
     -- brightness row, only on devices with a front light
@@ -231,6 +234,7 @@ function Panel:update()
     self.w_date:setText(L.date)
     self.w_status:setText(L.battery .. "      " .. L.wifi)
     self.w_storage:setText(L.storage)
+    self.w_weather:setText(L.weather or "")
     self:refresh_controls()
 end
 

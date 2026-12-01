@@ -23,6 +23,8 @@ local T = {
         players = "كم لاعب؟",
         pick_category = "اختر الموضوع",
         random = "عشوائي",
+        more = "التالي ◂",
+        previous = "▸ السابق",
         give = function(n) return "اعطي الجوال " .. lam(n) .. "\nلا أحد غيره يشوف الشاشة" end,
         i_am = function(n) return "أنا " .. n .. " — أظهر" end,
         outside = function(cat) return "أنت برا السالفة!\nالموضوع: " .. cat .. "\nحاول تعرف الكلمة من كلامهم ولا تنكشف" end,
@@ -56,6 +58,8 @@ local T = {
         players = "How many players?",
         pick_category = "Choose the topic",
         random = "Random",
+        more = "More topics >",
+        previous = "< Previous",
         give = function(n) return "Give the Kindle to\n" .. n:upper() .. "\n\nNobody else may look." end,
         i_am = function(n) return "I am " .. n .. " — show" end,
         outside = function(cat) return "You are OUTSIDE the story!\nTopic: " .. cat .. "\nWork out the word from what they say, and do not get caught." end,
@@ -137,10 +141,25 @@ function Barra:askPlayers()
     self:page{ body = self:t("players"), buttons = buttons, columns = 4, button_size = 36 }
 end
 
-function Barra:askCategory()
-    local buttons = { { text = self:t("random"), callback = function() self.category_index = nil; self:deal() end } }
-    for i, c in ipairs(Logic.categories(self.lang)) do
+local TOPICS_PER_PAGE = 8 -- the website allows up to 40 topics: more than this would run off the screen
+
+--- The topic page. offset: how many topics were already shown on earlier pages.
+function Barra:askCategory(offset)
+    offset = offset or 0
+    local list = Logic.categories(self.lang)
+    local buttons = {}
+    if offset == 0 then
+        buttons[#buttons + 1] = { text = self:t("random"), callback = function() self.category_index = nil; self:deal() end }
+    end
+    for i = offset + 1, math.min(offset + TOPICS_PER_PAGE, #list) do
+        local c = list[i]
         buttons[#buttons + 1] = { text = self.lang == "ar" and (RLM .. c.name) or c.name, callback = function() self.category_index = i; self:deal() end }
+    end
+    if offset > 0 then
+        buttons[#buttons + 1] = { text = self:t("previous"), callback = function() self:askCategory(math.max(0, offset - TOPICS_PER_PAGE)) end }
+    end
+    if offset + TOPICS_PER_PAGE < #list then
+        buttons[#buttons + 1] = { text = self:t("more"), callback = function() self:askCategory(offset + TOPICS_PER_PAGE) end }
     end
     self:page{ body = self:t("pick_category"), buttons = buttons, columns = 2 }
 end

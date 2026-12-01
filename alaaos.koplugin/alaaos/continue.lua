@@ -37,7 +37,9 @@ end
 function Continue.open(path)
     local Home = package.loaded["alaaos.home"]
     if Home then Home.return_after_reading = true end
-    require("apps/reader/readerui"):showReader(path)
+    local ok = pcall(function() require("apps/reader/readerui"):showReader(path) end)
+    -- it did not open: closing some other book later must not jump to Alaa OS
+    if not ok and Home then Home.return_after_reading = false end
 end
 
 return Continue
