@@ -44,6 +44,22 @@ H.step(0.6, function()
     if top and top.title == "Games" then UIManager:close(top) end
 end)
 H.step(0.2, function()
+    -- a real tap on the Terminal tile starts KOReader's terminal emulator
+    local d = home.tiles[5].dimen
+    H.check("the fifth tile is the terminal", home.tiles[5].label, "Terminal")
+    UIManager:sendEvent(require("ui/event"):new("Gesture", { ges = "tap", pos = require("ui/geometry"):new{ x = d.x + d.w / 2, y = d.y + d.h / 2, w = 0, h = 0 } }))
+end)
+H.step(1.0, function()
+    local FM = require("apps/filemanager/filemanager")
+    local term = FM.instance and FM.instance.terminal
+    H.check("the terminal plugin is loaded", term ~= nil, true)
+    H.check("the terminal shell was started", term and term.input_dialog ~= nil, true)
+    local top = UIManager:getTopmostVisibleWidget()
+    H.check("the terminal screen is on top", top == (term and term.input_dialog), true)
+    H.shot("71_terminal")
+    if term then term:killShell(); UIManager:close(term.input_dialog) end
+end)
+H.step(0.2, function()
     -- Alaa OS adds Arabic to the keyboard's globe key once, and never removes or re-adds anything
     local K = require("alaaos.keyboard")
     G_reader_settings:delSetting("alaaos_arabic_keyboard_added")
@@ -61,7 +77,7 @@ H.step(0.2, function()
 end)
 H.step(0.2, function()
     local home = H.find("alaaos_home")
-    H.check("the home screen has 5 tiles and no Status tile", #home.tiles, 5)
+    H.check("the home screen has 6 tiles (with Terminal) and no Status tile", #home.tiles, 6)
     for _, t in ipairs(home.tiles) do H.check("no tile is called Status", t.label ~= "Status", true) end
 end)
 H.step(0.4, function()

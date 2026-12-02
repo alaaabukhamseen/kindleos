@@ -95,8 +95,8 @@ function Home:init()
         tile(I.image, _("Wallpapers"), function() require("alaaos.wallpapers_ui").open() end),
         tile(I.book, _("My library"), function() require("alaaos.library").open{ home = self } end),
         tile(I.file, _("Notes"), function() require("alaaos.notes_ui").open() end),
-        -- the last tile is alone on its row: as wide as the two above it
-        tile(I.cog, _("Connection"), function() require("alaaos.sync_ui").open() end, 2 * tw + gap),
+        tile(I.terminal, _("Terminal"), function() self:openTerminal() end),
+        tile(I.cog, _("Connection"), function() require("alaaos.sync_ui").open() end),
     }
     local grid = VerticalGroup:new{
         align = "center",
@@ -104,7 +104,7 @@ function Home:init()
         VerticalSpan:new{ width = gap },
         HorizontalGroup:new{ self.tiles[3], HorizontalSpan:new{ width = gap }, self.tiles[4] },
         VerticalSpan:new{ width = gap },
-        self.tiles[5],
+        HorizontalGroup:new{ self.tiles[5], HorizontalSpan:new{ width = gap }, self.tiles[6] },
     }
     self.update_button = Button:new{
         text = string.format(_("Alaa OS %s  -  Update"), require("alaaos.version")),
@@ -167,6 +167,23 @@ function Home:openContinue()
     UIManager:close(self)
     UIManager:setDirty("all", "ui")
     Continue.open(book.path)
+end
+
+--- Terminal tile: starts KOReader's own terminal emulator (the "Terminal emulator" plugin, a basic VT52 screen with
+--- an on-screen keyboard). The plugin is a child of the file manager / reader, so the event is broadcast to all widgets.
+function Home:openTerminal()
+    local Event = require("ui/event")
+    local InfoMessage = require("ui/widget/infomessage")
+    local plugged = false
+    local ok, FileManager = pcall(require, "apps/filemanager/filemanager")
+    if ok and FileManager.instance and FileManager.instance.terminal then plugged = true end
+    local ReaderUI = package.loaded["apps/reader/readerui"]
+    if ReaderUI and ReaderUI.instance and ReaderUI.instance.terminal then plugged = true end
+    if not plugged then
+        UIManager:show(InfoMessage:new{ text = _("The terminal is not available here. KOReader's Terminal emulator plugin is missing or turned off.") })
+        return
+    end
+    UIManager:broadcastEvent(Event:new("TerminalStart"))
 end
 
 function Home:openGames()
