@@ -110,6 +110,7 @@ local Terminal = InputContainer:extend{
 function Terminal.open(opts)
     local t = Terminal:new{ opts = opts or {} }
     UIManager:show(t)
+    require("alaaos.repaint").full()
     return t
 end
 

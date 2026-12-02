@@ -54,10 +54,16 @@ function AlaaOS:init()
     end
 end
 
+--- A book finished opening: clear the ghost of the screen before it.
+function AlaaOS:onReaderReady()
+    require("alaaos.repaint").full(0.3)
+end
+
 function AlaaOS:openHome()
     local Home = require("alaaos.home")
     local home = Home:new{}
     UIManager:show(home)
+    require("alaaos.repaint").full()
     -- once connected, sync by itself when Alaa OS opens (unless switched off), but only if Wi-Fi is already on
     if G_reader_settings:nilOrTrue("alaaos_auto_sync") then
         UIManager:scheduleIn(1.5, function()

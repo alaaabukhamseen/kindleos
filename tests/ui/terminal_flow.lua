@@ -31,9 +31,18 @@ local function tap_button(id)
 end
 local function screen_text() return term.emu:text() end
 
+local flashes = 0
+local real_setDirty = UIManager.setDirty
+UIManager.setDirty = function(self, w, mode, ...)
+    if w == "all" and mode == "full" then flashes = flashes + 1 end
+    return real_setDirty(self, w, mode, ...)
+end
 H.step(0.5, function()
     H.dismiss_popups()
     term = Terminal.open{ cwd = "/tmp" }
+end)
+H.step(0.6, function()
+    H.check("opening the terminal flashes the whole screen once", flashes, 1)
 end)
 H.step(1.5, function()
     UIManager:forceRePaint()

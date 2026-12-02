@@ -75,6 +75,7 @@ function Library.open(opts)
         end,
     }
     UIManager:show(grid)
+    require("alaaos.repaint").full()
     return grid
 end
 

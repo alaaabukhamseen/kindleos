@@ -8,6 +8,7 @@ local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Size = require("ui/size")
 local Games = require("alaaos.games")
+local Repaint = require("alaaos.repaint")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local Geom = require("ui/geometry")
@@ -87,11 +88,12 @@ function Home:init()
     local gap = Screen:scaleBySize(14)
     local tw = math.floor((sw - 2 * pad - gap) / 2)
     local th = Screen:scaleBySize(118)
-    local function tile(icon, label, cb, width)
-        return UIKit.Tile:new{ icon = icon, label = label, width = width or tw, height = th, callback = cb }
+    -- every tile except Games repaints the whole screen after it opens (Games does its own full repaint)
+    local function tile(icon, label, cb, width, keep)
+        return UIKit.Tile:new{ icon = icon, label = label, width = width or tw, height = th, callback = keep and cb or Repaint.after(cb) }
     end
     self.tiles = {
-        tile(I.gamepad, _("Games"), function() self:openGames() end),
+        tile(I.gamepad, _("Games"), function() self:openGames() end, nil, true),
         tile(I.image, _("Wallpapers"), function() require("alaaos.wallpapers_ui").open() end),
         tile(I.book, _("My library"), function() require("alaaos.library").open{ home = self } end),
         tile(I.file, _("Notes"), function() require("alaaos.notes_ui").open() end),
