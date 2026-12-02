@@ -23,7 +23,7 @@ local UIKit = {}
 UIKit.icons = {
     book = "\u{f02d}", image = "\u{f03e}", sync = "\u{f021}", gamepad = "\u{f11b}", cog = "\u{f013}",
     download = "\u{f019}", cloud = "\u{f0c2}", home = "\u{f015}", list = "\u{f03a}", folder = "\u{f07b}",
-    check = "\u{f00c}", clock = "\u{f017}", file = "\u{f15b}", moon = "\u{f186}", wifi = "\u{f1eb}", puzzle = "\u{f12e}", star = "\u{f005}", terminal = "\u{f120}",
+    check = "\u{f00c}", clock = "\u{f017}", file = "\u{f15b}", moon = "\u{f186}", wifi = "\u{f1eb}", puzzle = "\u{f12e}", star = "\u{f005}", terminal = "\u{f120}", wrench = "\u{f0ad}",
 }
 
 --- A big tappable tile: an icon above a label, with a rounded border. opts: icon, label, width, height, callback.
@@ -31,11 +31,11 @@ local Tile = InputContainer:extend{ icon = "", label = "", width = 0, height = 0
 
 function Tile:init()
     self.dimen = Geom:new{ w = self.width, h = self.height }
-    local icon = TextWidget:new{ text = self.icon, face = Font:getFace("cfont", 44) }
-    local label = TextWidget:new{ text = self.label, face = Font:getFace("cfont", 28), bold = true, max_width = self.width - 20 }
+    local icon = TextWidget:new{ text = self.icon, face = Font:getFace("cfont", 32) }
+    local label = TextWidget:new{ text = self.label, face = Font:getFace("cfont", 24), bold = true, max_width = self.width - 20 }
     local inner = CenterContainer:new{
         dimen = Geom:new{ w = self.width - 2 * Size.border.thick, h = self.height - 2 * Size.border.thick },
-        VerticalGroup:new{ align = "center", icon, VerticalSpan:new{ width = Screen:scaleBySize(8) }, label },
+        VerticalGroup:new{ align = "center", icon, VerticalSpan:new{ width = Screen:scaleBySize(2) }, label },
     }
     self.frame = FrameContainer:new{
         bordersize = Size.border.thick, radius = Screen:scaleBySize(14), padding = 0, margin = 0,

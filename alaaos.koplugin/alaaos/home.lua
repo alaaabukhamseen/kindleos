@@ -8,7 +8,7 @@ local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Size = require("ui/size")
 local Games = require("alaaos.games")
-local Repaint = require("alaaos.repaint")
+local Refresh = require("alaaos.refresh")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local Geom = require("ui/geometry")
@@ -87,18 +87,21 @@ function Home:init()
     -- 2 x 3 grid of big tiles
     local gap = Screen:scaleBySize(14)
     local tw = math.floor((sw - 2 * pad - gap) / 2)
-    local th = Screen:scaleBySize(118)
-    -- every tile except Games repaints the whole screen after it opens (Games does its own full repaint)
+    local th = Screen:scaleBySize(84)
+    -- the tiles that open a plain screen flash the whole screen after it opens, when "Other screens" says so
+    -- (Games does its own full repaint; Terminal, My library and Tools flash according to their own screen)
     local function tile(icon, label, cb, width, keep)
-        return UIKit.Tile:new{ icon = icon, label = label, width = width or tw, height = th, callback = keep and cb or Repaint.after(cb) }
+        return UIKit.Tile:new{ icon = icon, label = label, width = width or tw, height = th, callback = keep and cb or Refresh.after("other", cb) }
     end
     self.tiles = {
         tile(I.gamepad, _("Games"), function() self:openGames() end, nil, true),
         tile(I.image, _("Wallpapers"), function() require("alaaos.wallpapers_ui").open() end),
-        tile(I.book, _("My library"), function() require("alaaos.library").open{ home = self } end),
+        tile(I.book, _("My library"), function() require("alaaos.library").open{ home = self } end, nil, true),
         tile(I.file, _("Notes"), function() require("alaaos.notes_ui").open() end),
-        tile(I.terminal, _("Terminal"), function() self:openTerminal() end),
+        tile(I.terminal, _("Terminal"), function() self:openTerminal() end, nil, true),
         tile(I.cog, _("Connection"), function() require("alaaos.sync_ui").open() end),
+        -- the last tile is alone on its row: as wide as the two above it
+        tile(I.wrench, _("Tools"), function() require("alaaos.tools.menu").open() end, 2 * tw + gap, true),
     }
     local grid = VerticalGroup:new{
         align = "center",
@@ -107,6 +110,8 @@ function Home:init()
         HorizontalGroup:new{ self.tiles[3], HorizontalSpan:new{ width = gap }, self.tiles[4] },
         VerticalSpan:new{ width = gap },
         HorizontalGroup:new{ self.tiles[5], HorizontalSpan:new{ width = gap }, self.tiles[6] },
+        VerticalSpan:new{ width = gap },
+        self.tiles[7],
     }
     self.update_button = Button:new{
         text = string.format(_("Alaa OS %s  -  Update"), require("alaaos.version")),

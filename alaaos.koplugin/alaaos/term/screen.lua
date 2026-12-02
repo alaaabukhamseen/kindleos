@@ -10,7 +10,7 @@ local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local InfoMessage = require("ui/widget/infomessage")
 local InputContainer = require("ui/widget/container/inputcontainer")
-local Pty = require("alaaos.term.pty")
+local Manager = require("alaaos.term.manager")
 local RenderText = require("ui/rendertext")
 local Size = require("ui/size")
 local UIManager = require("ui/uimanager")
@@ -41,11 +41,11 @@ function Grid:getSize() return self.dimen end
 function Grid:paintTo(bb, x, y)
     self.dimen.x, self.dimen.y = x, y
     local t = self.term
-    local emu = t.emu
+    local emu = t.s.emu
     local cw, ch, asc = t.cw, t.ch, t.ascender
     bb:paintRect(x, y, self.dimen.w, self.dimen.h, Blitbuffer.COLOR_WHITE)
     -- what is on show: the screen, or (scrolled back) older lines above it
-    local offset = t.view_offset
+    local offset = t.s.view_offset
     local sb = emu.sb
     for r = 1, emu.rows do
         local row
@@ -87,7 +87,7 @@ function Grid:paintTo(bb, x, y)
         end
     end
     -- the cursor: a solid block (drawn in reverse over the character under it)
-    if emu.cursor_visible and offset == 0 and not t.exited then
+    if emu.cursor_visible and offset == 0 and not t.s.exited then
         local cxp, cyp = x + (emu.cx - 1) * cw, y + (emu.cy - 1) * ch
         local row = emu.screen[emu.cy]
         bb:invertRect(cxp, cyp, cw, ch)
@@ -102,15 +102,15 @@ local Terminal = InputContainer:extend{
     -- the keyboard is a window on top of this one; without this flag KOReader would give it every tap
     is_always_active = true,
     ctrl = false, alt = false,
-    view_offset = 0,
-    exited = false,
 }
 
---- Open the terminal. opts: cwd, shell.
+--- Open the terminal. It shows the tabs that are already running (opening it again never starts over).
+--- opts: cwd, shell.
 function Terminal.open(opts)
+    if Manager.visible() then return Manager.screen end
     local t = Terminal:new{ opts = opts or {} }
     UIManager:show(t)
-    require("alaaos.repaint").full()
+    require("alaaos.refresh").opened("terminal")
     return t
 end
 
@@ -122,8 +122,26 @@ function Terminal:init()
     self.kb_open = G_reader_settings:nilOrTrue("alaaos_term_keyboard")
     self.grid = Grid:new{ term = self, dimen = Geom:new{ w = 1, h = 1 } }
     self:buildKeybar()
+    self.tabbar_h = 0
+    self:buildTabs()
     self.cols, self.rows = self:fitSize()
-    self.emu = Emu.new(self.cols, self.rows)
+    if #Manager.sessions == 0 then
+        local s, err = Manager.new_session(self.cols, self.rows, self.opts)
+        if not s then
+            -- no shell could start: show why, in a screen that closes on a tap
+            local Emu = require("alaaos.term.emu")
+            s = { emu = Emu.new(self.cols, self.rows), exited = true, view_offset = 0 }
+            s.emu:feed(_("The terminal could not start.") .. "\r\n" .. tostring(err))
+            self.dummy = true
+        end
+        self.s = s
+    else
+        self.s = Manager.current()
+        self.s.unread = false
+        self:fit(self.s)
+    end
+    Manager.screen = self
+    self:buildTabs()
     self:layout()
     self.key_events = Device:hasKeys() and { Close = { { "Back" } } } or {}
     self.ges_events = {
@@ -131,7 +149,20 @@ function Terminal:init()
         Swipe = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         TerminalHold = { GestureRange:new{ ges = "hold", range = self.dimen } },
     }
-    self:startShell()
+    Manager.wake(0.05)
+    if self.kb_open then
+        UIManager:nextTick(function() if not self.closed then UIManager:show(self:getKeyboard()) end end)
+    end
+end
+
+--- Make a session's size match the room this screen has (the shell is told, so programs redraw).
+function Terminal:fit(s)
+    local cols, rows = self:fitSize()
+    if s.emu.cols ~= cols or s.emu.rows ~= rows then
+        s.emu:resize(cols, rows)
+        if s.pty then s.pty:resize(cols, rows) end
+    end
+    self.cols, self.rows = cols, rows
 end
 
 function Terminal:paintTo(bb, x, y)
@@ -184,7 +215,7 @@ end
 
 --- How many columns and rows fit above the key row (and the keyboard, when it is up).
 function Terminal:fitSize()
-    local avail_h = self.sh - self.keybar_h - self:keyboardHeight() - Size.line.thick
+    local avail_h = self.sh - self.tabbar_h - self.keybar_h - self:keyboardHeight() - Size.line.thick
     local rows = math.max(5, math.floor(avail_h / self.ch))
     local cols = math.max(20, math.floor((self.sw - 4) / self.cw))
     return cols, rows
@@ -222,103 +253,127 @@ end
 
 function Terminal:layout()
     local grid_h = self.rows * self.ch
-    self.grid.dimen = Geom:new{ x = 0, y = 0, w = self.sw, h = grid_h }
+    self.grid.dimen = Geom:new{ x = 0, y = self.tabbar_h, w = self.sw, h = grid_h }
     self.keybar_y = self.sh - self.keybar_h - self:keyboardHeight()
     self[1] = VerticalGroup:new{
         align = "left",
+        self.tabbar,
         self.grid,
-        VerticalSpan:new{ width = math.max(0, self.keybar_y - grid_h) },
+        VerticalSpan:new{ width = math.max(0, self.keybar_y - self.tabbar_h - grid_h) },
         self.keybar,
     }
 end
 
+--- The row of tabs: 1 2 3 ... [+] [Hide]. The tab you are in is in brackets; a dot means new output in another tab.
+function Terminal:buildTabs()
+    local small = math.floor(self.sw * 0.14)
+    local n = #Manager.sessions
+    local btns = {}
+    local tab_w = n > 0 and math.floor((self.sw - 2 * small - 4 * n) / n) or 0
+    for i, s in ipairs(Manager.sessions) do
+        local label = tostring(i)
+        if s.exited then label = label .. "\u{2715}" elseif s.unread then label = label .. "\u{2022}" end
+        if i == Manager.active then label = "[" .. label .. "]" end
+        btns[#btns + 1] = { id = "tab" .. i, text = label, width = tab_w, font_bold = i == Manager.active, font_size = 24,
+            callback = function() self:switchTo(i) end }
+    end
+    if n < Manager.MAX then
+        btns[#btns + 1] = { id = "newtab", text = "+", width = small, font_bold = true, font_size = 28, callback = function() self:newTab() end }
+    else
+        btns[#btns + 1] = { id = "newtab", text = "", width = small, enabled = false, callback = function() end }
+    end
+    btns[#btns + 1] = { id = "hide", text = _("Hide"), width = small, font_size = 22, callback = function() self:onClose() end }
+    self.tabbar = ButtonTable:new{ width = self.sw, buttons = { btns }, show_parent = self, zero_sep = false }
+    self.tabbar_h = self.tabbar:getSize().h
+end
+
+function Terminal:onTabsChanged()
+    self:buildTabs()
+    self:layout()
+    UIManager:setDirty(self, "ui", Geom:new{ x = 0, y = 0, w = self.sw, h = self.tabbar_h })
+end
+
+function Terminal:switchTo(i)
+    local s = Manager.sessions[i]
+    if not s or s == self.s then return end
+    Manager.active = i
+    self.s = s
+    s.unread = false
+    self:fit(s)
+    self:buildTabs()
+    self:layout()
+    UIManager:setDirty(self, "ui")
+    require("alaaos.refresh").opened("terminal", 0.2) -- a different screen's text: clear the ghost of the last one
+end
+
+function Terminal:newTab()
+    local s, err = Manager.new_session(self.cols, self.rows, self.opts)
+    if not s then
+        UIManager:show(InfoMessage:new{ text = tostring(err), timeout = 4 })
+        return
+    end
+    self.s = s
+    self:fit(s)
+    self:buildTabs()
+    self:layout()
+    UIManager:setDirty(self, "ui")
+end
+
+--- End the tab you are in: its shell is stopped. With no tabs left the terminal screen is closed.
+function Terminal:endTab()
+    if self.dummy then return self:onClose() end
+    local left = Manager.remove(Manager.active)
+    if left == 0 then return self:onClose() end
+    self.s = Manager.current()
+    self.s.unread = false
+    self:fit(self.s)
+    self:buildTabs()
+    self:layout()
+    UIManager:setDirty(self, "ui")
+    require("alaaos.refresh").opened("terminal", 0.2)
+end
+
 --------------------------------------------------------------------------------------------------- shell
 
-function Terminal:startShell()
-    local here = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
-    local terminfo = here .. "/terminfo"
-    local lfs = require("libs/libkoreader-lfs")
-    if lfs.attributes(terminfo, "mode") ~= "directory" then terminfo = nil end
-    local cwd = self.opts.cwd or "/mnt/us"
-    if lfs.attributes(cwd, "mode") ~= "directory" then cwd = os.getenv("HOME") or "/" end
-    local pty, err = Pty.open{ cols = self.cols, rows = self.rows, cwd = cwd, shell = self.opts.shell, terminfo = terminfo }
-    if not pty then
-        self.exited = true
-        UIManager:nextTick(function()
-            UIManager:show(InfoMessage:new{ text = _("The terminal could not start.") .. "\n" .. tostring(err) })
-        end)
-        return
-    end
-    self.pty = pty
-    self.poll_delay = 0.05
-    self:schedulePoll()
-    if self.kb_open then
-        UIManager:nextTick(function() if not self.closed then UIManager:show(self:getKeyboard()) end end)
-    end
-end
-
-function Terminal:schedulePoll()
-    UIManager:unschedule(self.pollTick)
-    self.pollTick = self.pollTick or function() self:poll() end
-    UIManager:scheduleIn(self.poll_delay, self.pollTick)
-end
-
-function Terminal:poll()
-    if self.closed or not self.pty then return end
-    local data = self.pty:read()
-    if data ~= "" then
-        self.emu:feed(data)
-        local reply = self.emu:take_reply()
-        if reply then self.pty:write(reply) end
-        if self.view_offset ~= 0 then self.view_offset = 0 end
-        if self.emu.title then self.title = self.emu.title end
-        self:repaintGrid()
-        self.poll_delay = 0.06
-    else
-        -- nothing to show: look less often (saves battery), but quickly again after a key press or output
-        self.poll_delay = math.min(0.4, self.poll_delay * 1.5)
-    end
-    if self.pty.dead and not self.pty:alive() then
-        self.exited = true
-        self.emu:feed("\r\n\27[7m[the shell has ended - tap to close]\27[0m")
-        self:repaintGrid()
-        return
-    end
-    self:schedulePoll()
+--- The shell of the tab on screen wrote something (called by the manager).
+function Terminal:onOutput(s)
+    if s ~= self.s then return end
+    self:repaintGrid()
+    require("alaaos.refresh").tick("terminal")
 end
 
 function Terminal:repaintGrid()
+    local emu = self.s.emu
     local first, last
-    if self.emu.all_dirty then
-        first, last = 1, self.emu.rows
+    if emu.all_dirty then
+        first, last = 1, emu.rows
     else
-        for y in pairs(self.emu.dirty) do
+        for y in pairs(emu.dirty) do
             if not first or y < first then first = y end
             if not last or y > last then last = y end
         end
     end
-    self.emu.all_dirty = false
-    self.emu.dirty = {}
+    emu.all_dirty = false
+    emu.dirty = {}
     -- always include the cursor row (the cursor moves without changing text)
-    local cy = self.emu.cy
+    local cy = emu.cy
     first = math.min(first or cy, cy, self.prev_cy or cy)
     last = math.max(last or cy, cy, self.prev_cy or cy)
     self.prev_cy = cy
-    local region = Geom:new{ x = 0, y = (first - 1) * self.ch, w = self.sw, h = (last - first + 1) * self.ch }
+    local region = Geom:new{ x = 0, y = self.tabbar_h + (first - 1) * self.ch, w = self.sw, h = (last - first + 1) * self.ch }
     UIManager:setDirty(self, function() return (last - first > 10) and "partial" or "ui", region end)
 end
 
 --------------------------------------------------------------------------------------------------- keys
 
 function Terminal:send(bytes)
-    if not self.pty or self.exited then return end
-    self.pty:write(bytes)
-    self.poll_delay = 0.03
-    self:schedulePoll()
+    if not self.s.pty or self.s.exited then return end
+    self.s.pty:write(bytes)
+    Manager.wake(0.03)
 end
 
 function Terminal:sendKey(name)
-    local seq = self.emu:key(name)
+    local seq = self.s.emu:key(name)
     if not seq then return end
     if self.alt then seq = "\27" .. seq; self.alt = false; self:refreshKeybar() end
     self.ctrl = false
@@ -333,7 +388,7 @@ function Terminal:sendTyped(text)
         self.ctrl, self.alt = false, false
         self:refreshKeybar()
     end
-    self:send(self.emu:typed(text, ctrl, alt))
+    self:send(self.s.emu:typed(text, ctrl, alt))
 end
 
 function Terminal:toggleKeyboard()
@@ -346,17 +401,11 @@ end
 
 --- The space for the grid changed (keyboard shown or hidden, font size): resize everything.
 function Terminal:applySize()
-    local cols, rows = self:fitSize()
-    if cols ~= self.emu.cols or rows ~= self.emu.rows then
-        self.emu:resize(cols, rows)
-        self.cols, self.rows = cols, rows
-        if self.pty then self.pty:resize(cols, rows) end
-    end
+    self:fit(self.s)
     self:layout()
-    self.view_offset = 0
+    self.s.view_offset = 0
     UIManager:setDirty(self, "ui")
-    self.poll_delay = 0.05
-    if self.pty then self:schedulePoll() end
+    Manager.wake(0.05)
 end
 
 function Terminal:changeFont(delta)
@@ -377,15 +426,20 @@ function Terminal:isOnTop()
     return top == self or (self.vk ~= nil and top == self.vk)
 end
 
+--- Is this a touch on the text area (not the tabs, not the key row)?
+function Terminal:inGrid(pos)
+    return pos.y >= self.tabbar_h and pos.y < self.tabbar_h + self.rows * self.ch
+end
+
 function Terminal:onTap(arg, ges)
     if not self:isOnTop() then return end
-    if self.exited and self.pty then
-        self:onClose()
-        return true
+    -- a finished shell: a tap ends its tab (or closes the screen when no shell could be started)
+    if self.s.exited then
+        if self:inGrid(ges.pos) then self:endTab(); return true end
+        return
     end
-    if self.exited then return true end
     -- a tap on the text shows or hides the keyboard
-    if ges.pos.y < self.grid.dimen.h then
+    if self:inGrid(ges.pos) then
         self:toggleKeyboard()
         return true
     end
@@ -393,17 +447,18 @@ end
 
 function Terminal:onSwipe(arg, ges)
     if not self:isOnTop() then return end
-    if ges.pos.y >= self.grid.dimen.h then return end
+    if not self:inGrid(ges.pos) then return end
     local dir = ges.direction
     if dir ~= "north" and dir ~= "south" then return end
-    if self.emu.in_alt then
+    local s = self.s
+    if s.emu.in_alt then
         -- vi, less, ... : a swipe pages through the file
         self:sendKey(dir == "north" and "pgdn" or "pgup")
     else
-        local step = math.max(1, math.floor(self.emu.rows / 2))
-        local maxoff = #self.emu.sb
-        if dir == "south" then self.view_offset = math.min(maxoff, self.view_offset + step)
-        else self.view_offset = math.max(0, self.view_offset - step) end
+        local step = math.max(1, math.floor(s.emu.rows / 2))
+        local maxoff = #s.emu.sb
+        if dir == "south" then s.view_offset = math.min(maxoff, s.view_offset + step)
+        else s.view_offset = math.max(0, s.view_offset - step) end
         UIManager:setDirty(self, "partial", self.grid.dimen)
     end
     return true
@@ -413,7 +468,7 @@ end
 function Terminal:copyView()
     local Notification = require("ui/widget/notification")
     local TextViewer = require("ui/widget/textviewer")
-    local text = self.emu:dump(150)
+    local text = self.s.emu:dump(150)
     if text == "" then text = " " end
     self.copy_text = text
     local function copy(what)
@@ -444,7 +499,7 @@ function Terminal:copyView()
         buttons_table = {
             {
                 { id = "copy_all", text = _("Copy all"), callback = function() selected = nil; copy(text) end },
-                { text = _("Copy screen"), callback = function() selected = self.emu:dump(0); copy(selected) end },
+                { text = _("Copy screen"), callback = function() selected = self.s.emu:dump(0); copy(selected) end },
                 { text = _("Close"), callback = function() UIManager:close(viewer) end },
             },
             {
@@ -487,7 +542,7 @@ end
 
 function Terminal:onTerminalHold(arg, ges)
     if not self:isOnTop() then return end
-    if self.exited or ges.pos.y >= self.grid.dimen.h then return end
+    if self.s.exited or not self:inGrid(ges.pos) then return end
     self:copyView()
     return true
 end
@@ -498,7 +553,7 @@ function Terminal:showMenu()
         return { { text = text, callback = function() UIManager:close(dialog); cb() end } }
     end
     dialog = ButtonDialog:new{
-        title = self.title or _("Terminal"),
+        title = self.s.title or _("Terminal"),
         buttons = {
             { { text = "Ctrl-C", callback = function() UIManager:close(dialog); self:send("\3") end },
               { text = "Ctrl-D", callback = function() UIManager:close(dialog); self:send("\4") end },
@@ -512,8 +567,10 @@ function Terminal:showMenu()
               { text = _("Paste"), callback = function() UIManager:close(dialog); self:paste() end } },
             { { text = _("Smaller text"), callback = function() UIManager:close(dialog); self:changeFont(-1) end },
               { text = _("Bigger text"), callback = function() UIManager:close(dialog); self:changeFont(1) end } },
+            { { text = _("New tab"), callback = function() UIManager:close(dialog); self:newTab() end },
+              { text = _("End this tab"), callback = function() UIManager:close(dialog); self:endTab() end } },
             item(_("Redraw the screen"), function() UIManager:setDirty("all", "full") end),
-            item(_("Close the terminal"), function() self:onClose() end),
+            item(_("Hide the terminal (everything keeps running)"), function() self:onClose() end),
         },
     }
     UIManager:show(dialog)
@@ -522,21 +579,22 @@ end
 function Terminal:paste()
     local text = Device.input and Device.input.getClipboardText and Device.input.getClipboardText()
     if text and text ~= "" then
-        if self.emu.bracketed_paste then text = "\27[200~" .. text .. "\27[201~" end
+        if self.s.emu.bracketed_paste then text = "\27[200~" .. text .. "\27[201~" end
         self:send(text)
     else
         UIManager:show(InfoMessage:new{ text = _("There is nothing to paste. Copy text in a book first."), timeout = 3 })
     end
 end
 
+--- Leave the terminal screen. The shells are NOT stopped: open the terminal again and everything is as you left it.
 function Terminal:onClose()
     if self.closed then return true end
     self.closed = true
-    UIManager:unschedule(self.pollTick)
-    if self.pty then self.pty:close(); self.pty = nil end
+    if Manager.screen == self then Manager.screen = nil end
     if self.vk then UIManager:close(self.vk) end
     UIManager:close(self)
     UIManager:setDirty("all", "full")
+    Manager.wake(0.6) -- hidden tabs are looked at slowly
     return true
 end
 

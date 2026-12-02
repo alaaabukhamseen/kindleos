@@ -52,9 +52,9 @@ end)
 H.step(1.0, function()
     local term = H.find("alaaos_terminal")
     H.check("the Terminal tile opens the Alaa OS terminal", term ~= nil, true)
-    H.check("it started a shell", term and term.pty ~= nil, true)
+    H.check("it started a shell", term and term.s and term.s.pty ~= nil, true)
     H.shot("71_terminal")
-    if term then term:onClose() end
+    if term then term:endTab() end
 end)
 H.step(0.2, function()
     -- Alaa OS adds Arabic to the keyboard's globe key once, and never removes or re-adds anything
@@ -74,7 +74,7 @@ H.step(0.2, function()
 end)
 H.step(0.2, function()
     local home = H.find("alaaos_home")
-    H.check("the home screen has 6 tiles (with Terminal) and no Status tile", #home.tiles, 6)
+    H.check("the home screen has 7 tiles (with Terminal and Tools) and no Status tile", #home.tiles, 7)
     for _, t in ipairs(home.tiles) do H.check("no tile is called Status", t.label ~= "Status", true) end
 end)
 H.step(0.4, function()

@@ -1,0 +1,47 @@
+-- alaaos/tools/calc.lua: the calculator's arithmetic and number formatting.
+package.path = "alaaos.koplugin/?.lua;" .. package.path
+local Calc = require("alaaos.tools.calc")
+local fails, total = 0, 0
+local function check(name, got, want)
+    total = total + 1
+    if got ~= want then fails = fails + 1; print(string.format("FAIL %s: got %s, want %s", name, tostring(got), tostring(want))) end
+end
+local function ev(s, o) local v, err = Calc.eval(s, o); return v and Calc.format(v) or ("ERR " .. tostring(err)) end
+
+check("add", ev("2+3"), "5"); check("subtract", ev("10-4"), "6")
+check("multiply sign", ev("6×7"), "42"); check("star", ev("6*7"), "42")
+check("divide sign", ev("9÷4"), "2.25"); check("minus sign", ev("5−8"), "-3")
+check("precedence", ev("2+3×4"), "14"); check("brackets", ev("(2+3)×4"), "20")
+check("nested", ev("2×(3+(4-1))"), "12")
+check("a missing bracket is closed", ev("(2+3"), "5"); check("and in the middle", ev("2×(3+4"), "14")
+check("decimals", ev("1.5+2.25"), "3.75"); check("leading dot", ev(".5×4"), "2")
+check("floating point noise is hidden", ev("0.1+0.2"), "0.3")
+check("unary minus", ev("-5+2"), "-3"); check("double minus", ev("5--2"), "7"); check("minus after times", ev("2×-3"), "-6")
+check("power", ev("2^10"), "1024"); check("power is right to left", ev("2^3^2"), "512")
+check("minus before a power", ev("-2^2"), "-4"); check("negative exponent", ev("2^-1"), "0.5")
+check("percent", ev("50%"), "0.5"); check("percent of", ev("200×15%"), "30")
+check("square root", ev("√(16)"), "4"); check("sqrt by name", ev("sqrt(2)×sqrt(2)"), "2")
+check("root without brackets", ev("√9"), "3")
+check("pi", ev("π", {}), "3.14159265359"); check("2pi", ev("2π"), "6.28318530718")
+check("implicit multiply", ev("2(3+4)"), "14")
+check("factorial", ev("5!"), "120"); check("zero factorial", ev("0!"), "1")
+check("sin 30 degrees", ev("sin(30)"), "0.5"); check("sin 180 is exactly 0", ev("sin(180)"), "0")
+check("cos 60 degrees", ev("cos(60)"), "0.5"); check("tan 45 degrees", ev("tan(45)"), "1")
+check("radians", ev("sin(π÷2)", { degrees = false }), "1"); check("asin in degrees", ev("asin(1)"), "90")
+check("ln e", ev("ln(e)"), "1"); check("log 1000", ev("log(1000)"), "3")
+check("ans", ev("ans×2", { ans = 21 }), "42")
+check("sci notation in", ev("1.5e3+1"), "1501")
+check("big", ev("10^20"), "1e20"); check("small", ev("1÷3×0.0000001"), "3.33333333333e-8")
+check("divide by zero", ev("1÷0"), "ERR Cannot divide by zero")
+check("sqrt of a negative", ev("√(-4)"), "ERR Not a real number")
+check("ln of zero", ev("ln(0)"), "ERR Not a real number")
+check("factorial of a fraction", ev("2.5!"), "ERR Factorial needs 0 or a whole number")
+check("empty", select(2, Calc.eval("")), "")
+check("incomplete", ev("2+"), "ERR Incomplete"); check("junk", ev("2+*3"), "ERR Unexpected: *")
+check("letters", ev("hello"), "ERR Unknown: hello"); check("symbols", ev("2$3"), "ERR Unexpected: $")
+check("text is never run as code", ev("os.exit()"), "ERR Unexpected: .")
+check("huge factorial", ev("200!"), "ERR Too big"); check("overflow", ev("10^400"), "ERR Too big")
+check("0 minus 0 shows 0", Calc.format(-0.0), "0"); check("whole numbers have no .0", Calc.format(7.0), "7")
+check("12 digits", Calc.format(1 / 3), "0.333333333333")
+print(string.format("%d checks, %d failures", total, fails))
+os.exit(fails == 0 and 0 or 1)
