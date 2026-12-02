@@ -50,14 +50,11 @@ H.step(0.2, function()
     UIManager:sendEvent(require("ui/event"):new("Gesture", { ges = "tap", pos = require("ui/geometry"):new{ x = d.x + d.w / 2, y = d.y + d.h / 2, w = 0, h = 0 } }))
 end)
 H.step(1.0, function()
-    local FM = require("apps/filemanager/filemanager")
-    local term = FM.instance and FM.instance.terminal
-    H.check("the terminal plugin is loaded", term ~= nil, true)
-    H.check("the terminal shell was started", term and term.input_dialog ~= nil, true)
-    local top = UIManager:getTopmostVisibleWidget()
-    H.check("the terminal screen is on top", top == (term and term.input_dialog), true)
+    local term = H.find("alaaos_terminal")
+    H.check("the Terminal tile opens the Alaa OS terminal", term ~= nil, true)
+    H.check("it started a shell", term and term.pty ~= nil, true)
     H.shot("71_terminal")
-    if term then term:killShell(); UIManager:close(term.input_dialog) end
+    if term then term:onClose() end
 end)
 H.step(0.2, function()
     -- Alaa OS adds Arabic to the keyboard's globe key once, and never removes or re-adds anything

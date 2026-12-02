@@ -169,21 +169,9 @@ function Home:openContinue()
     Continue.open(book.path)
 end
 
---- Terminal tile: starts KOReader's own terminal emulator (the "Terminal emulator" plugin, a basic VT52 screen with
---- an on-screen keyboard). The plugin is a child of the file manager / reader, so the event is broadcast to all widgets.
+--- Terminal tile: Alaa OS's own terminal (a real shell with colours dropped, cursor movement, vi / nano / less / top).
 function Home:openTerminal()
-    local Event = require("ui/event")
-    local InfoMessage = require("ui/widget/infomessage")
-    local plugged = false
-    local ok, FileManager = pcall(require, "apps/filemanager/filemanager")
-    if ok and FileManager.instance and FileManager.instance.terminal then plugged = true end
-    local ReaderUI = package.loaded["apps/reader/readerui"]
-    if ReaderUI and ReaderUI.instance and ReaderUI.instance.terminal then plugged = true end
-    if not plugged then
-        UIManager:show(InfoMessage:new{ text = _("The terminal is not available here. KOReader's Terminal emulator plugin is missing or turned off.") })
-        return
-    end
-    UIManager:broadcastEvent(Event:new("TerminalStart"))
+    require("alaaos.term.screen").open{ cwd = "/mnt/us" }
 end
 
 function Home:openGames()
