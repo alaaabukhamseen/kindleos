@@ -133,6 +133,13 @@ do local e = new(10, 3)
     check("ctrl-c", e:typed("c", true), "\3"); check("ctrl-C upper", e:typed("C", true), "\3"); check("ctrl-[", e:typed("[", true), "\27")
     check("alt-x", e:typed("x", false, true), "\27x"); check("plain", e:typed("é"), "é")
 end
+do local e = new(10, 3)
+    e:feed("one\r\ntwo\r\nthree\r\nfour")
+    check("dump has the history and the screen", e:dump(10), "one\ntwo\nthree\nfour")
+    check("dump can limit the history", e:dump(0), "two\nthree\nfour")
+    e:feed("\27[?1049h\27[1;1Hvi text")
+    check("dump of the alternate screen is just the screen", e:dump(10), "vi text")
+end
 -- a long burst of output must be fast (the Kindle has a slow CPU)
 do local e = new(80, 50)
     local line = ("x"):rep(79) .. "\r\n"

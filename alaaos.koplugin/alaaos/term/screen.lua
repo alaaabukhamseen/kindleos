@@ -129,6 +129,7 @@ function Terminal:init()
     self.ges_events = {
         Tap = { GestureRange:new{ ges = "tap", range = self.dimen } },
         Swipe = { GestureRange:new{ ges = "swipe", range = self.dimen } },
+        TerminalHold = { GestureRange:new{ ges = "hold", range = self.dimen } },
     }
     self:startShell()
 end
@@ -369,7 +370,15 @@ end
 
 --------------------------------------------------------------------------------------------------- touch
 
+--- Because this screen gets events even with windows on top (see is_always_active), touch handlers must check that
+--- nothing but the keyboard is above it, or a tap on a menu would also act here.
+function Terminal:isOnTop()
+    local top = UIManager:getTopmostVisibleWidget()
+    return top == self or (self.vk ~= nil and top == self.vk)
+end
+
 function Terminal:onTap(arg, ges)
+    if not self:isOnTop() then return end
     if self.exited and self.pty then
         self:onClose()
         return true
@@ -383,6 +392,7 @@ function Terminal:onTap(arg, ges)
 end
 
 function Terminal:onSwipe(arg, ges)
+    if not self:isOnTop() then return end
     if ges.pos.y >= self.grid.dimen.h then return end
     local dir = ges.direction
     if dir ~= "north" and dir ~= "south" then return end
@@ -396,6 +406,89 @@ function Terminal:onSwipe(arg, ges)
         else self.view_offset = math.max(0, self.view_offset - step) end
         UIManager:setDirty(self, "partial", self.grid.dimen)
     end
+    return true
+end
+
+--- Copying: show the text in a viewer where a long press (or press and drag) on a word or lines copies them.
+function Terminal:copyView()
+    local Notification = require("ui/widget/notification")
+    local TextViewer = require("ui/widget/textviewer")
+    local text = self.emu:dump(150)
+    if text == "" then text = " " end
+    self.copy_text = text
+    local function copy(what)
+        if Device:hasClipboard() then
+            Device.input.setClipboardText(what)
+            UIManager:show(Notification:new{ text = _("Copied.") })
+        end
+    end
+    -- the keyboard is a modal window and would stay on top of the viewer: put it away while copying
+    if self.kb_open and self.vk then UIManager:close(self.vk) end
+    local function restore_keyboard()
+        if self.kb_open and self.vk and not self.closed then UIManager:show(self.vk) end
+    end
+    -- a selection made with the finger is copied by the viewer itself; remember it, so that "send" sends just that
+    local selected
+    local function payload() return selected or text end
+    local viewer
+    viewer = TextViewer:new{
+        close_callback = restore_keyboard,
+        title = _("Hold on text, drag, let go: copied"),
+        text = text,
+        text_type = "code",
+        text_selection_callback = function(sel)
+            selected = sel
+            copy(sel)
+            UIManager:show(Notification:new{ text = _("Copied. \"Copy and send to website\" sends just this.") })
+        end,
+        buttons_table = {
+            {
+                { id = "copy_all", text = _("Copy all"), callback = function() selected = nil; copy(text) end },
+                { text = _("Copy screen"), callback = function() selected = self.emu:dump(0); copy(selected) end },
+                { text = _("Close"), callback = function() UIManager:close(viewer) end },
+            },
+            {
+                { id = "send", text = _("Copy and send to website"), callback = function()
+                    copy(payload())
+                    self:sendToWebsite(payload())
+                end },
+            },
+        },
+    }
+    UIManager:show(viewer)
+end
+
+--- Save text as a note and, when the Kindle is connected to the website, send it (asking for Wi-Fi if it is off).
+function Terminal:sendToWebsite(text)
+    local Notification = require("ui/widget/notification")
+    local Share = require("alaaos.term.share")
+    local note, trimmed = Share.save(text)
+    if not note then
+        UIManager:show(InfoMessage:new{ text = _("There is nothing to send."), timeout = 3 })
+        return
+    end
+    local extra = trimmed and ("\n" .. _("It was too long: only the last part was kept.")) or ""
+    if not require("alaaos.sync").is_configured() then
+        UIManager:show(InfoMessage:new{ text = _("Copied and saved as a note on the Kindle.") .. "\n" ..
+            _("Connect to your website (Alaa OS > Connection) to send it.") .. extra })
+        return
+    end
+    local NetworkMgr = require("ui/network/manager")
+    NetworkMgr:runWhenOnline(function()
+        local ok, why = Share.push()
+        if ok then
+            UIManager:show(InfoMessage:new{ text = _("Copied and sent. It is in the Notes tab of your website.") .. extra, timeout = 4 })
+        else
+            UIManager:show(InfoMessage:new{ text = _("Copied and saved as a note. It could not be sent now:") .. "\n" .. tostring(why) ..
+                "\n" .. _("It goes with the next sync.") .. extra })
+        end
+    end)
+end
+
+function Terminal:onTerminalHold(arg, ges)
+    if not self:isOnTop() then return end
+    if self.exited or ges.pos.y >= self.grid.dimen.h then return end
+    self:copyView()
     return true
 end
 
@@ -415,7 +508,8 @@ function Terminal:showMenu()
               { text = "Home", callback = function() UIManager:close(dialog); self:sendKey("home") end },
               { text = "End", callback = function() UIManager:close(dialog); self:sendKey("end") end } },
             { { text = "Delete", callback = function() UIManager:close(dialog); self:sendKey("delete") end },
-              { text = "Paste", callback = function() UIManager:close(dialog); self:paste() end } },
+              { text = _("Copy..."), callback = function() UIManager:close(dialog); self:copyView() end },
+              { text = _("Paste"), callback = function() UIManager:close(dialog); self:paste() end } },
             { { text = _("Smaller text"), callback = function() UIManager:close(dialog); self:changeFont(-1) end },
               { text = _("Bigger text"), callback = function() UIManager:close(dialog); self:changeFont(1) end } },
             item(_("Redraw the screen"), function() UIManager:setDirty("all", "full") end),

@@ -4,6 +4,7 @@ local UIManager = require("ui/uimanager")
 local Event = require("ui/event")
 local Geom = require("ui/geometry")
 local Terminal = require("alaaos.term.screen")
+local Device = require("device")
 local term
 
 local function tap_at(x, y)
@@ -28,6 +29,13 @@ end
 local function tap_button(id)
     local b = term.keybar:getButtonById(id)
     tap_at(b.dimen.x + b.dimen.w / 2, b.dimen.y + b.dimen.h / 2)
+end
+--- The window (not a toast) whose text contains `part`, if any.
+local function find_message(part)
+    for i = #UIManager._window_stack, 1, -1 do
+        local w = UIManager._window_stack[i].widget
+        if w and not w.toast and type(w.text) == "string" and w.text:find(part, 1, true) then return w end
+    end
 end
 local function screen_text() return term.emu:text() end
 
@@ -66,6 +74,45 @@ H.step(1.0, function()
     -- Ctrl as a latch: Ctrl then c stops a running program
     type_text("sleep 60")
     press("\n")
+end)
+H.step(0.3, function()
+    -- copying: a long press on the text opens a viewer with the screen's text
+    UIManager:sendEvent(Event:new("Gesture", { ges = "hold", pos = Geom:new{ x = 100, y = 100, w = 0, h = 0 } }))
+end)
+H.step(0.6, function()
+    local top = UIManager:getTopmostVisibleWidget()
+    H.check("a long press opens the copy viewer", top and top.title and top.title:find("copied", 1, true) ~= nil, true)
+    H.check("it shows what was typed and printed", term.copy_text and term.copy_text:find("echo abc\nabc\n", 1, true) ~= nil, true)
+    UIManager:sendEvent(Event:new("Gesture", { ges = "hold", pos = Geom:new{ x = 100, y = 100, w = 0, h = 0 } }))
+    H.check("a press inside the viewer does not open another one", UIManager:getTopmostVisibleWidget() == top, true)
+    H.check("and does not hide the keyboard", term.kb_open, true)
+    -- the Copy all button puts the text on the clipboard
+    top.button_table:getButtonById("copy_all").callback()
+    local clip = Device.input.getClipboardText()
+    H.check("Copy all fills the clipboard", clip ~= nil and clip:find("abc", 1, true) ~= nil, true)
+    -- "Copy and send to website": with no website connected the text is saved as a note on the Kindle
+    local Notes = require("alaaos.notes")
+    local before = #Notes.list()
+    top.button_table:getButtonById("send").callback()
+    H.check("send makes a note", #Notes.list(), before + 1)
+    H.check("the note holds the terminal text", Notes.list()[1].text:find("echo abc\nabc\n", 1, true) ~= nil, true)
+    H.check("the note is titled Terminal", Notes.list()[1].title:find("^Terminal ") ~= nil, true)
+    local msg = find_message("Connect to your website")
+    H.check("it says it was only saved here", msg ~= nil, true)
+    if msg then UIManager:close(msg) end
+    -- a finger selection is what gets sent, not everything
+    top.text_selection_callback("just this")
+    top.button_table:getButtonById("send").callback()
+    local has_selection = false
+    for _, n in ipairs(Notes.list()) do if n.text == "just this" then has_selection = true end end
+    H.check("a selection is sent alone", has_selection, true)
+    H.check("the selection is on the clipboard", Device.input.getClipboardText(), "just this")
+    local msg2 = find_message("Connect to your website")
+    if msg2 then UIManager:close(msg2) end
+    top:onClose()
+end)
+H.step(0.6, function()
+    H.check("the keyboard comes back after copying", term.vk.visible, true)
 end)
 H.step(0.8, function()
     tap_button("ctrl")

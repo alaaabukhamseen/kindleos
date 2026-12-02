@@ -75,6 +75,20 @@ function Emu:row_text(y, from_screen)
     return (table.concat(row.ch):gsub("%s+$", ""))
 end
 
+local function line_of(row) return (table.concat(row.ch):gsub("%s+$", "")) end
+
+--- The screen as text for copying: the last `history` lines that scrolled off (none on the alternate screen)
+--- followed by the screen, trailing blank lines removed.
+function Emu:dump(history)
+    local lines = {}
+    if not self.in_alt then
+        for i = math.max(1, #self.sb - (history or 0) + 1), #self.sb do lines[#lines + 1] = line_of(self.sb[i]) end
+    end
+    for y = 1, self.rows do lines[#lines + 1] = line_of(self.screen[y]) end
+    while #lines > 0 and lines[#lines] == "" do lines[#lines] = nil end
+    return table.concat(lines, "\n")
+end
+
 --- All rows as one string (for tests).
 function Emu:text()
     local t = {}
