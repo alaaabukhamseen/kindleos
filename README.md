@@ -183,6 +183,12 @@ Everything was tested on a computer with KOReader desktop and a local copy of th
 Vercel, the scriptlet launch, how fast the computer plays chess on the Kindle's slower processor (its moves are time-limited, so it
 plays a little weaker there), e-ink refresh behaviour, and the real power-button sleep screen.
 
+## Suggest or add something
+
+You are welcome to suggest ideas, report bugs and send code. I decide what goes in: every suggestion and pull request gets a yes or a
+no. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the rules, then open an [issue](https://github.com/alaaabukhamseen/kindleos/issues/new/choose).
+Ideas so far are in [IDEAS.md](IDEAS.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
