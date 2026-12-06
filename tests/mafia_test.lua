@@ -1,5 +1,5 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local L = require("alaaos.mafia.logic")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local L = require("kindleos.mafia.logic")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1

@@ -1,6 +1,6 @@
 // TEST ONLY: a stand-in for api.github.com / github.com releases, so the update tests never touch the internet.
 //   node mock_github.js PORT DIR LOGFILE
-// DIR holds alaaos-X.Y.Z.zip / .json files (the newest json is "the latest release").
+// DIR holds kindleos-X.Y.Z.zip / .json files (the newest json is "the latest release").
 // A file DIR/_mode can switch on a problem: ratelimit | badurl | nojson | badtag
 import http from 'node:http';
 import fs from 'node:fs';
@@ -16,15 +16,15 @@ http.createServer((req, res) => {
   const ua = req.headers['user-agent'] ? 'yes' : 'no';
   log(`${req.method} ${req.url} auth=${auth} ua=${ua}`);
   const m = mode();
-  if (req.url === '/repos/alaaabukhamseen/alaaos/releases/latest') {
+  if (req.url === '/repos/alaaabukhamseen/kindleos/releases/latest') {
     if (ua === 'no') { res.writeHead(403); return res.end('{"message":"Request forbidden by administrative rules. Please make sure your request has a User-Agent header"}'); }
     if (m === 'ratelimit') { res.writeHead(403); return res.end('{"message":"API rate limit exceeded"}'); }
-    const versions = fs.readdirSync(dir).map((f) => /^alaaos-(\d+\.\d+\.\d+)\.json$/.exec(f)?.[1]).filter(Boolean).sort(cmp);
+    const versions = fs.readdirSync(dir).map((f) => /^kindleos-(\d+\.\d+\.\d+)\.json$/.exec(f)?.[1]).filter(Boolean).sort(cmp);
     if (!versions.length) { res.writeHead(404); return res.end('{"message":"Not Found"}'); }
     const v = versions[versions.length - 1];
     const base = m === 'badurl' ? 'http://evil.example/dl/' : `http://127.0.0.1:${port}/dl/`;
     const assets = [];
-    for (const name of [`alaaos-${v}.zip`, `alaaos-${v}.json`]) {
+    for (const name of [`kindleos-${v}.zip`, `kindleos-${v}.json`]) {
       if (m === 'nojson' && name.endsWith('.json')) continue;
       assets.push({ name, size: fs.statSync(path.join(dir, name)).size, browser_download_url: base + name });
     }

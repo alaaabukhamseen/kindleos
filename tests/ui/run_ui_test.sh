@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts KOReader headless (no window), opens Alaa OS the way the launcher book will, plays chess
+# Starts KOReader headless (no window), opens KindleOS the way the launcher book will, plays chess
 # through the real widgets, and saves screenshots + report.txt into tests/ui/out/.
 cd "$(dirname "$0")" || exit 1
 HERE=$(pwd)
@@ -12,13 +12,13 @@ printf 'return {\n    ["quickstart_shown_version"] = 2026070100,\n    ["start_wi
 HOOK="$HERE/hooks/$(basename "${1:-chess_flow.lua}" .lua).sh"
 [ -f "$HOOK" ] && . "$HOOK"   # defines pre/post and may set COPY_PLUGIN=1
 if [ "${COPY_PLUGIN:-}" = 1 ]; then
-    cp -r "$HERE/../../alaaos.koplugin" "$KO_HOME/plugins/alaaos.koplugin"
+    cp -r "$HERE/../../kindleos.koplugin" "$KO_HOME/plugins/kindleos.koplugin"
 else
-    ln -s "$HERE/../../alaaos.koplugin" "$KO_HOME/plugins/alaaos.koplugin"
+    ln -s "$HERE/../../kindleos.koplugin" "$KO_HOME/plugins/kindleos.koplugin"
 fi
-ln -s "$HERE/alaaosdev.koplugin" "$KO_HOME/plugins/alaaosdev.koplugin"
-touch "$KO_HOME/alaaos_open_home"          # what the launcher book does
-export ALAAOS_DEVTEST=$HERE/${1:-chess_flow.lua} ALAAOS_SHOTS=$OUT ALAAOS_UI_DIR=$HERE
+ln -s "$HERE/kindleosdev.koplugin" "$KO_HOME/plugins/kindleosdev.koplugin"
+touch "$KO_HOME/kindleos_open_home"          # what the launcher book does
+export KINDLEOS_DEVTEST=$HERE/${1:-chess_flow.lua} KINDLEOS_SHOTS=$OUT KINDLEOS_UI_DIR=$HERE
 export EMULATE_READER_W=1072 EMULATE_READER_H=1448 EMULATE_READER_DPI=300 SDL_VIDEO_DRIVER=dummy
 [ -f "$HOOK" ] && pre
 timeout 180 "$KR/bin/koreader" > "$OUT/koreader.log" 2>&1

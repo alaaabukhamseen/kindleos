@@ -1,9 +1,9 @@
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local UIManager = require("ui/uimanager")
-local PartyUI = require("alaaos.partyui")
-local Barra = require("alaaos.barra.screen")
-local Logic = require("alaaos.barra.logic")
-local Games = require("alaaos.games")
+local PartyUI = require("kindleos.partyui")
+local Barra = require("kindleos.barra.screen")
+local Logic = require("kindleos.barra.logic")
+local Games = require("kindleos.games")
 local game
 
 local function page() return PartyUI.current() end
@@ -17,12 +17,12 @@ local function only(n, fn) for _ = 1, n do H.step(0.25, fn) end end
 
 H.step(0.5, function()
     H.dismiss_popups()
-    G_reader_settings:delSetting("alaaos_party_names")
-    local old = H.find("alaaos_home"); if old then UIManager:close(old) end
+    G_reader_settings:delSetting("kindleos_party_names")
+    local old = H.find("kindleos_home"); if old then UIManager:close(old) end
     -- the typing box for Arabic names opens with the Arabic keyboard, and gives the old layout back afterwards
     G_reader_settings:saveSetting("keyboard_layout", "en")
     G_reader_settings:saveSetting("keyboard_layouts", { "en" })
-    local dlg = require("alaaos.partynames").ask(3, "ar", function(names) H.names_ar = names end)
+    local dlg = require("kindleos.partynames").ask(3, "ar", function(names) H.names_ar = names end)
     H.check("Arabic names: the Arabic keyboard is chosen", G_reader_settings:readSetting("keyboard_layout"), "ar")
     H.check("Arabic is in the globe key's list", (function() for _, l in ipairs(G_reader_settings:readSetting("keyboard_layouts")) do if l == "ar" then return true end end end)(), true)
     H.check("English stays in the list", G_reader_settings:readSetting("keyboard_layouts")[1], "en")
@@ -53,7 +53,7 @@ H.step(0.6, function()
 end)
 H.step(0.4, function()
     H.check("the topic page comes next", has("Choose the topic"), true)
-    H.check("the typed names are remembered", G_reader_settings:readSetting("alaaos_party_names")[1], "Rayan")
+    H.check("the typed names are remembered", G_reader_settings:readSetting("kindleos_party_names")[1], "Rayan")
     page():leave()
     -- a fixed English round: Rayan is outside, topic 1 (Food), word "pizza"
     game = Barra.start{ language = "en", players = 4, names = { "Rayan", "Sara", "Omar", "Lina" }, category_index = 1, rng = function(n) return 1 end }
@@ -168,7 +168,7 @@ end)
 H.step(0.3, function()
     local many = {}
     for i = 1, 20 do many[i] = { category = "Topic " .. i, words = { "w" .. i .. "a", "w" .. i .. "b" } } end
-    package.loaded["alaaos.wordpacks"] = { lists = function(game, lang) if game == "barra" and lang == "en" then return many end end }
+    package.loaded["kindleos.wordpacks"] = { lists = function(game, lang) if game == "barra" and lang == "en" then return many end end }
     local g = Barra.start{ language = "en", players = 4, names = { "A", "B", "C", "D" } }
     g:askCategory()
 end)
@@ -190,7 +190,7 @@ H.step(0.3, function()
     click(1) -- Topic 17
 end)
 H.step(0.3, function()
-    package.loaded["alaaos.wordpacks"] = nil
+    package.loaded["kindleos.wordpacks"] = nil
     H.check("choosing a topic on a later page deals that topic", has("Give the Kindle to"), true)
     PartyUI.close()
 end)

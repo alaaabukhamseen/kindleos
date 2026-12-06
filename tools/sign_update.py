@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Signs Alaa OS updates with your secret update key.
+"""Signs KindleOS updates with your secret update key.
 
 The Kindle only installs an update whose signature matches the key stored on it. The key is made on this
 computer (never uploaded to GitHub or to your website), and a copy is put on the Kindle when you run
@@ -7,10 +7,10 @@ install_to_kindle.sh. So even if your website or your GitHub account were hacked
 Kindle code that it would accept.
 
   sign_update.py --ensure-key            create the key if it does not exist yet; print where it is
-  sign_update.py sign dist/alaaos-0.2.1.zip [--notes "What is new"]
-                                         write dist/alaaos-0.2.1.json (what the Kindle checks)
+  sign_update.py sign dist/kindleos-0.2.1.zip [--notes "What is new"]
+                                         write dist/kindleos-0.2.1.json (what the Kindle checks)
 
-The key file is ~/.config/alaaos/update.key (change with ALAAOS_KEY_FILE). Keep a backup. If you lose it you
+The key file is ~/.config/kindleos/update.key (change with KINDLEOS_KEY_FILE). Keep a backup. If you lose it you
 can still reinstall over SSH with install_to_kindle.sh, which makes a new key.
 """
 import argparse
@@ -26,11 +26,11 @@ from pathlib import Path
 
 MAX_ZIP = 5 * 1024 * 1024  # the Kindle refuses bigger updates
 KEY_RE = re.compile(r"^[0-9a-f]{64}$")
-NAME_RE = re.compile(r"^alaaos-(\d+\.\d+\.\d+)\.zip$")
+NAME_RE = re.compile(r"^kindleos-(\d+\.\d+\.\d+)\.zip$")
 
 
 def key_path():
-    return Path(os.environ.get("ALAAOS_KEY_FILE") or "~/.config/alaaos/update.key").expanduser()
+    return Path(os.environ.get("KINDLEOS_KEY_FILE") or "~/.config/kindleos/update.key").expanduser()
 
 
 def read_key(path):
@@ -55,7 +55,7 @@ def ensure_key():
 
 def mac(key, version, sha256, size):
     """Must stay identical to updatecore.mac_message in the Kindle plugin."""
-    message = f"alaaos-update-v1\n{version}\n{sha256}\n{size}"
+    message = f"kindleos-update-v1\n{version}\n{sha256}\n{size}"
     return hmac.new(key.encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
@@ -63,21 +63,21 @@ def sign(zip_path, notes, force):
     zip_path = Path(zip_path)
     m = NAME_RE.match(zip_path.name)
     if not m:
-        sys.exit("The file must be named alaaos-X.Y.Z.zip, for example alaaos-0.2.1.zip")
+        sys.exit("The file must be named kindleos-X.Y.Z.zip, for example kindleos-0.2.1.zip")
     version = m.group(1)
     data = zip_path.read_bytes()
     if len(data) > MAX_ZIP:
         sys.exit("The zip is bigger than 5 MB; the Kindle would refuse it.")
     try:
         with zipfile.ZipFile(zip_path) as z:
-            inside = z.read(f"alaaos-{version}/alaaos.koplugin/alaaos/version.lua").decode()
+            inside = z.read(f"kindleos-{version}/kindleos.koplugin/kindleos/version.lua").decode()
     except (KeyError, zipfile.BadZipFile):
-        sys.exit("This does not look like an Alaa OS release zip (no alaaos.koplugin/alaaos/version.lua inside).")
+        sys.exit("This does not look like an KindleOS release zip (no kindleos.koplugin/kindleos/version.lua inside).")
     if f'"{version}"' not in inside:
         sys.exit(f"The zip is named {version} but the plugin inside says something else. Rebuild it with make_release.sh.")
     key_file = key_path()
     if not key_file.exists():
-        sys.exit(f"No update key at {key_file}. Run: sign_update.py --ensure-key (and install Alaa OS once so the Kindle gets it).")
+        sys.exit(f"No update key at {key_file}. Run: sign_update.py --ensure-key (and install KindleOS once so the Kindle gets it).")
     key = read_key(key_file)
     sha = hashlib.sha256(data).hexdigest()
     doc = {

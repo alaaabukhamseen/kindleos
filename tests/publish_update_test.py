@@ -28,7 +28,7 @@ class PublishTest(unittest.TestCase):
         self.repo.mkdir()
         for name in ("publish_update.sh", "make_release.sh", "install_to_kindle.sh", "VERSION"):
             shutil.copy(ROOT / name, self.repo / name)
-        shutil.copytree(ROOT / "alaaos.koplugin", self.repo / "alaaos.koplugin")
+        shutil.copytree(ROOT / "kindleos.koplugin", self.repo / "kindleos.koplugin")
         shutil.copytree(ROOT / "launcher", self.repo / "launcher")
         shutil.copytree(ROOT / "tools", self.repo / "tools", ignore=shutil.ignore_patterns("__pycache__"))
         (self.repo / ".gitignore").write_text("dist/\n")
@@ -46,7 +46,7 @@ class PublishTest(unittest.TestCase):
                       f'if [ "$1 $2" = "release view" ]; then [ -e "{t}/released.flag" ]; exit $?; fi\nexit 0\n')
         gh.chmod(0o755)
         self.key = t / "update.key"
-        self.env = {"PATH": f"{self.bin}:{os.environ['PATH']}", "ALAAOS_KEY_FILE": str(self.key), "SKIP_TESTS": "1", "ALAAOS_REPO": "me/alaaos"}
+        self.env = {"PATH": f"{self.bin}:{os.environ['PATH']}", "KINDLEOS_KEY_FILE": str(self.key), "SKIP_TESTS": "1", "KINDLEOS_REPO": "me/kindleos"}
         sh("python3", "-I", str(self.repo / "tools/sign_update.py"), "--ensure-key", cwd=self.repo, env=self.env)
         self.t = t
 
@@ -60,7 +60,7 @@ class PublishTest(unittest.TestCase):
         r = self.run_publish("Faster chess")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         version = (self.repo / "VERSION").read_text().strip()
-        zip_, js = self.repo / "dist" / f"alaaos-{version}.zip", self.repo / "dist" / f"alaaos-{version}.json"
+        zip_, js = self.repo / "dist" / f"kindleos-{version}.zip", self.repo / "dist" / f"kindleos-{version}.json"
         self.assertTrue(zip_.exists() and js.exists())
         doc = json.loads(js.read_text())
         self.assertEqual(doc["version"], version)
@@ -68,13 +68,13 @@ class PublishTest(unittest.TestCase):
         create = [c for c in self.calls.read_text().splitlines() if c.startswith("release create")]
         self.assertEqual(len(create), 1)
         self.assertIn(f"v{version}", create[0])
-        self.assertIn(f"alaaos-{version}.zip", create[0])
-        self.assertIn(f"alaaos-{version}.json", create[0])
-        self.assertIn("--repo me/alaaos", create[0])
+        self.assertIn(f"kindleos-{version}.zip", create[0])
+        self.assertIn(f"kindleos-{version}.json", create[0])
+        self.assertIn("--repo me/kindleos", create[0])
         self.assertNotIn(self.key.read_text().strip(), r.stdout + r.stderr + self.calls.read_text(), "the key is never printed or sent")
 
     def test_refuses_uncommitted_changes(self):
-        (self.repo / "alaaos.koplugin/alaaos/new.lua").write_text("return 1\n")
+        (self.repo / "kindleos.koplugin/kindleos/new.lua").write_text("return 1\n")
         r = self.run_publish("x")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("not committed", r.stdout)
@@ -96,7 +96,7 @@ class PublishTest(unittest.TestCase):
         self.assertNotIn("release create", self.calls.read_text())
 
     def test_refuses_when_the_two_version_numbers_differ(self):
-        (self.repo / "alaaos.koplugin/alaaos/version.lua").write_text('return "9.9.9"\n')
+        (self.repo / "kindleos.koplugin/kindleos/version.lua").write_text('return "9.9.9"\n')
         sh(*GIT, "commit", "-q", "-am", "mismatch", cwd=self.repo)
         sh("git", "push", "-q", cwd=self.repo)
         r = self.run_publish("x")

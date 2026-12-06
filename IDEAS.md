@@ -1,4 +1,4 @@
-# Alaa OS ideas
+# KindleOS ideas
 
 Started 2026-12-02. Status: **built** / planned. Effort is a rough guess (S small, M medium, L large).
 
@@ -6,8 +6,8 @@ Started 2026-12-02. Status: **built** / planned. Effort is a rough guess (S smal
 - Terminal (own VT100/xterm emulator, key row, copy, "Copy and send to website") - 0.6.4 to 0.6.6
 - Full repaint when a screen opens - 0.6.5
 
-- Tools tile: calculator, unit converter, days between dates, spin the wheel, screen refresh settings (not yet published)
-- Terminal tabs that keep running when the terminal is hidden (not yet published)
+- Tools tile: calculator, unit converter, days between dates, spin the wheel, screen refresh settings - 0.6.7
+- Terminal tabs that keep running when the terminal is hidden - 0.6.7
 
 ## Website + Kindle (the website syncs to the Kindle)
 - Read later: paste a link on the website, it becomes a clean book on the Kindle (M)
@@ -111,13 +111,13 @@ Started 2026-12-02. Status: **built** / planned. Effort is a rough guess (S smal
 - Push text from the PC to the Kindle screen (second screen for text)
 - Check whether a USB (OTG) keyboard works
 
-### Customize Alaa OS
+### Customize KindleOS
 - Choose the order of home tiles and hide some, from the website settings
 - Per-book setting presets applied automatically (manga, novel, PDF)
 - Sleep screen from the cover of the book you are reading
 - Wallpaper schedule by day or time
 - Refresh policy per screen to reduce ghosting
-- Arabic translation of Alaa OS itself
+- Arabic translation of KindleOS itself
 - Gesture shortcuts: swipe a corner to open the terminal or calculator
 
 ### Games and fun
@@ -131,3 +131,54 @@ Started 2026-12-02. Status: **built** / planned. Effort is a rough guess (S smal
 - Arabic grammar flashcards
 - Typing practice on the on-screen keyboard
 - Study planner with exam countdown
+
+## More ideas (2026-12-02, third batch)
+
+### Tools tile additions
+- Stopwatch with lap times and a big countdown timer
+- Matrix / equation solver (quadratic, 2x2 and 3x3 systems)
+- Graph plotter: draw y = f(x) with the calculator's parser
+- Statistics: paste numbers, get mean, median, standard deviation
+- Ruler: the screen as a real ruler in cm and inches (PW4 is 300 ppi)
+- Morse code translator, text to Morse and back
+- Roman numerals and Arabic-Indic digit converter
+- Zakat calculator
+- Inheritance (mawarith) share calculator
+- Age calculator in Hijri and Gregorian
+
+### Reading
+- "Continue reading" big tile with the cover and percent of the last book
+- Auto page-turn (hands-free reading) with a set delay
+- Bookmark export: all bookmarks of a book as a note on the website
+- Random highlight shown each time KindleOS home opens
+- Reading sessions log: start time, end time, pages, as a chart on the website
+- Book notes template: characters, quotes, rating, filled while reading
+
+### Terminal
+- Snippets bar: your own buttons above the key row (ls, cd .., git status)
+- Command history search with a tap
+- Save terminal output to a file or a note with one button
+- Font size buttons (A- / A+) in the terminal menu
+- Long-press a key to repeat it (arrows, backspace)
+- Run a script on boot or when Wi-Fi connects
+
+### Website and sync
+- Kindle status page: battery, last sync, current book, live on the website
+- Find my Kindle: last seen time and Wi-Fi name
+- Upload a book on the website, it appears on the Kindle at the next sync
+- Two-way calendar: add an event on the website, see it on the home screen
+- Share a note publicly with a link
+
+### System
+- Battery saver profile: Wi-Fi off, longer refresh, light off in one tap
+- Screenshot button that sends the picture to the website
+- Storage cleaner: find big files and old KOReader caches
+- Crash/log reporter that uploads the last error to the website
+- Lock screen PIN for KindleOS (kids mode)
+- Kids mode: only allowed books and games
+
+### Games
+- Solitaire (klondike), Nonograms (picross), Kakuro, Mastermind
+- Hangman in Arabic and English
+- Daily puzzle tile: one new puzzle every day, streak on the website
+- Two-player word game on one Kindle (pass and play)

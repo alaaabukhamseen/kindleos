@@ -1,10 +1,10 @@
 -- Shared helpers for UI test scripts that run inside headless KOReader.
 local UIManager = require("ui/uimanager")
 local Device = require("device")
-local Rules = require("alaaos.chess.rules")
+local Rules = require("kindleos.chess.rules")
 
 local H = { fails = 0 }
-local dir = os.getenv("ALAAOS_SHOTS")
+local dir = os.getenv("KINDLEOS_SHOTS")
 local report = io.open(dir .. "/report.txt", "a")
 
 function H.log(s) report:write(s .. "\n"); report:flush() end

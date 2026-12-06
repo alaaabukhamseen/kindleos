@@ -1,17 +1,17 @@
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local UIManager = require("ui/uimanager")
-local Screen = require("alaaos.hangman.screen")
-local Logic = require("alaaos.hangman.logic")
-local Games = require("alaaos.games")
+local Screen = require("kindleos.hangman.screen")
+local Logic = require("kindleos.hangman.logic")
+local Games = require("kindleos.games")
 local screen
 
 H.step(0.5, function()
     H.dismiss_popups()
-    local old = H.find("alaaos_home"); if old then UIManager:close(old) end
+    local old = H.find("kindleos_home"); if old then UIManager:close(old) end
     for _, g in ipairs(Games) do if g.id == "hangman" then g.open() end end
 end)
 H.step(0.6, function()
-    screen = H.find("alaaos_hangman")
+    screen = H.find("kindleos_hangman")
     H.check("the hangman screen opens", screen ~= nil, true)
     local top = UIManager:getTopmostVisibleWidget()
     H.check("it asks for the language first", top and top.title, "Choose the language")
@@ -54,6 +54,6 @@ H.step(0.4, function()
     H.check("the word is revealed", screen:shownWord():find("د", 1, true) ~= nil, true)
     H.shot("114_hangman_lost")
     screen:onClose()
-    H.check("closing removes the screen", H.find("alaaos_hangman"), nil)
+    H.check("closing removes the screen", H.find("kindleos_hangman"), nil)
 end)
 H.run()

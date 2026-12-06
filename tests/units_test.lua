@@ -1,7 +1,7 @@
--- alaaos/tools/units.lua: unit conversion, checked against well-known values.
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local Units = require("alaaos.tools.units")
-local Calc = require("alaaos.tools.calc")
+-- kindleos/tools/units.lua: unit conversion, checked against well-known values.
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local Units = require("kindleos.tools.units")
+local Calc = require("kindleos.tools.calc")
 local fails, total = 0, 0
 local function check(name, got, want)
     total = total + 1

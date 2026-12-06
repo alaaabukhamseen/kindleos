@@ -1,5 +1,5 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local U = require("alaaos.libutil")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local U = require("kindleos.libutil")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1

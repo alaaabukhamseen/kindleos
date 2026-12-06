@@ -1,6 +1,6 @@
--- Tests for the terminal emulator core (alaaos/term/emu.lua). Run with KOReader's LuaJIT (see run_tests.sh).
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local Emu = require("alaaos.term.emu")
+-- Tests for the terminal emulator core (kindleos/term/emu.lua). Run with KOReader's LuaJIT (see run_tests.sh).
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local Emu = require("kindleos.term.emu")
 local fails, total = 0, 0
 local function check(name, got, want)
     total = total + 1

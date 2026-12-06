@@ -1,9 +1,9 @@
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local DataStorage = require("datastorage")
-local Sync = require("alaaos.sync")
+local Sync = require("kindleos.sync")
 H.step(0.5, function()
     H.dismiss_popups()
-    local path = DataStorage:getSettingsDir() .. "/alaaos_sync.lua"
+    local path = DataStorage:getSettingsDir() .. "/kindleos_sync.lua"
     H.log("info: settings file would be " .. path)
     H.log("info: set_credentials -> " .. tostring((Sync.set_credentials("my-site.vercel.app", "kindle-pass-123"))))
     local f = io.open(path, "rb")

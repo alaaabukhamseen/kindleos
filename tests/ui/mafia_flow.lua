@@ -1,9 +1,9 @@
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local UIManager = require("ui/uimanager")
-local PartyUI = require("alaaos.partyui")
-local Mafia = require("alaaos.mafia.screen")
-local Logic = require("alaaos.mafia.logic")
-local Games = require("alaaos.games")
+local PartyUI = require("kindleos.partyui")
+local Mafia = require("kindleos.mafia.screen")
+local Logic = require("kindleos.mafia.logic")
+local Games = require("kindleos.games")
 local game
 
 local function page() return PartyUI.current() end
@@ -18,8 +18,8 @@ local NAMES = { "Rayan", "Sara", "Omar", "Lina", "Majed", "Noura" }
 
 H.step(0.5, function()
     H.dismiss_popups()
-    G_reader_settings:delSetting("alaaos_party_names")
-    local old = H.find("alaaos_home"); if old then UIManager:close(old) end
+    G_reader_settings:delSetting("kindleos_party_names")
+    local old = H.find("kindleos_home"); if old then UIManager:close(old) end
     for _, g in ipairs(Games) do if g.id == "mafia" then g.open() end end
 end)
 H.step(0.4, function()

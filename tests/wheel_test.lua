@@ -1,6 +1,6 @@
--- alaaos/tools/wheel.lua: option parsing and where the wheel stops.
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local W = require("alaaos.tools.wheel")
+-- kindleos/tools/wheel.lua: option parsing and where the wheel stops.
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local W = require("kindleos.tools.wheel")
 local fails, total = 0, 0
 local function check(name, got, want)
     total = total + 1

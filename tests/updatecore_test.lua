@@ -1,5 +1,5 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local C = require("alaaos.updatecore")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local C = require("kindleos.updatecore")
 
 local failures, checks = 0, 0
 local function check(name, got, want)
@@ -11,7 +11,7 @@ local function check(name, got, want)
 end
 
 -- the contract with tools/sign_update.py (the same example is pinned in tests/sign_update_test.py)
-check("signed message format", C.mac_message("1.2.3", ("ab"):rep(32), 12345), "alaaos-update-v1\n1.2.3\n" .. ("ab"):rep(32) .. "\n12345")
+check("signed message format", C.mac_message("1.2.3", ("ab"):rep(32), 12345), "kindleos-update-v1\n1.2.3\n" .. ("ab"):rep(32) .. "\n12345")
 
 -- versions ------------------------------------------------------------------------------------
 check("parse ok", table.concat(C.parse_version("10.20.30"), ","), "10,20,30")
@@ -32,7 +32,7 @@ check("not text", C.same_text(nil, "a"), false)
 
 -- update description -------------------------------------------------------------------------
 local function info(over)
-    local i = { version = "0.2.1", file = "alaaos-0.2.1.zip", sha256 = ("a"):rep(64), mac = ("b"):rep(64), size = 1000, notes = "hi" }
+    local i = { version = "0.2.1", file = "kindleos-0.2.1.zip", sha256 = ("a"):rep(64), mac = ("b"):rep(64), size = 1000, notes = "hi" }
     for k, v in pairs(over or {}) do i[k] = v end
     return i
 end
@@ -41,7 +41,7 @@ check("notes optional", select(2, C.check_info(info({ notes = false }))).notes, 
 check("long notes cut", #select(2, C.check_info(info({ notes = ("x"):rep(900) }))).notes, 500)
 check("extra fields dropped", select(2, C.check_info(info({ evil = 1 }))).evil, nil)
 for name, over in pairs({
-    version = { version = "0.2" }, file_mismatch = { file = "alaaos-9.9.9.zip" }, file_path = { file = "../alaaos-0.2.1.zip" },
+    version = { version = "0.2" }, file_mismatch = { file = "kindleos-9.9.9.zip" }, file_path = { file = "../kindleos-0.2.1.zip" },
     sha_short = { sha256 = ("a"):rep(63) }, sha_upper = { sha256 = ("A"):rep(64) }, sha_nonhex = { sha256 = ("g"):rep(64) },
     mac_short = { mac = ("b"):rep(10) }, size_zero = { size = 0 }, size_big = { size = 6 * 1024 * 1024 }, size_float = { size = 1.5 },
     size_text = { size = "1000" },
@@ -53,19 +53,19 @@ check("info nil", (C.check_info(nil)), false)
 
 -- zip entries: everything that is not exactly the plugin inside the release folder is refused ---
 local V = "0.2.1"
-local P = "alaaos-0.2.1/alaaos.koplugin/"
+local P = "kindleos-0.2.1/kindleos.koplugin/"
 check("plugin file", C.entry_target(V, P .. "main.lua", "file"), "main.lua")
-check("nested plugin file", C.entry_target(V, P .. "alaaos/chess/ai.lua", "file"), "alaaos/chess/ai.lua")
+check("nested plugin file", C.entry_target(V, P .. "kindleos/chess/ai.lua", "file"), "kindleos/chess/ai.lua")
 check("plugin dir", C.entry_target(V, P, "directory"), "")
-check("plugin subdir", C.entry_target(V, P .. "alaaos/", "directory"), "alaaos")
-check("release dir itself skipped", C.entry_target(V, "alaaos-0.2.1/", "directory"), "skip")
-check("INSTALL.txt skipped", C.entry_target(V, "alaaos-0.2.1/INSTALL.txt", "file"), "skip")
-check("launcher skipped", C.entry_target(V, "alaaos-0.2.1/launcher/AlaaOS.sh", "file"), "skip")
+check("plugin subdir", C.entry_target(V, P .. "kindleos/", "directory"), "kindleos")
+check("release dir itself skipped", C.entry_target(V, "kindleos-0.2.1/", "directory"), "skip")
+check("INSTALL.txt skipped", C.entry_target(V, "kindleos-0.2.1/INSTALL.txt", "file"), "skip")
+check("launcher skipped", C.entry_target(V, "kindleos-0.2.1/launcher/KindleOS.sh", "file"), "skip")
 for _, bad in ipairs({
-    P .. "../evil.lua", P .. "alaaos/../../evil.lua", "alaaos-0.2.1/../x", "/etc/passwd", "/alaaos-0.2.1/alaaos.koplugin/main.lua",
+    P .. "../evil.lua", P .. "kindleos/../../evil.lua", "kindleos-0.2.1/../x", "/etc/passwd", "/kindleos-0.2.1/kindleos.koplugin/main.lua",
     P .. "a//b.lua", P .. "./main.lua", P .. "a\\b.lua", P .. "a\nb.lua", P .. "a\0b.lua", "", ("a/"):rep(200),
-    "evil/alaaos.koplugin/main.lua", "alaaos-0.2.2/alaaos.koplugin/main.lua", "alaaos-0.2.10/alaaos.koplugin/main.lua", "alaaos-0.2.1x/alaaos.koplugin/main.lua",
-    "main.lua", "alaaos.koplugin/main.lua", P .. ("x"):rep(130) .. ".lua",
+    "evil/kindleos.koplugin/main.lua", "kindleos-0.2.2/kindleos.koplugin/main.lua", "kindleos-0.2.10/kindleos.koplugin/main.lua", "kindleos-0.2.1x/kindleos.koplugin/main.lua",
+    "main.lua", "kindleos.koplugin/main.lua", P .. ("x"):rep(130) .. ".lua",
 }) do
     check("hostile path refused: " .. (bad:gsub("%c", "?")):sub(1, 40), C.entry_target(V, bad, "file"), nil)
 end
@@ -75,7 +75,7 @@ check("nil path", C.entry_target(V, nil, "file"), nil)
 
 -- whole listing ------------------------------------------------------------------------------
 local function listing(over)
-    local list = { { path = "alaaos-0.2.1/", mode = "directory", size = 0 }, { path = "alaaos-0.2.1/INSTALL.txt", mode = "file", size = 50 } }
+    local list = { { path = "kindleos-0.2.1/", mode = "directory", size = 0 }, { path = "kindleos-0.2.1/INSTALL.txt", mode = "file", size = 50 } }
     for _, rel in ipairs(C.REQUIRED) do list[#list + 1] = { path = P .. rel, mode = "file", size = 100 } end
     for _, e in ipairs(over or {}) do list[#list + 1] = e end
     return list

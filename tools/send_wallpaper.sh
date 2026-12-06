@@ -3,7 +3,7 @@
 #
 #   ./send_wallpaper.sh root@KINDLE_IP_ADDRESS wallpapers/*.png
 #
-# They go to /mnt/us/koreader/alaaos/wallpapers/ . A file with the same name that is already
+# They go to /mnt/us/koreader/kindleos/wallpapers/ . A file with the same name that is already
 # on the Kindle is skipped (never overwritten) unless you add --force as the first argument.
 # ssh asks for the Kindle password itself; this script never sees it.
 set -eu
@@ -15,7 +15,7 @@ HOST=${1:-}
 shift
 
 SSH=${SSH_CMD:-ssh}
-DEST=${WALLPAPER_DIR:-/mnt/us/koreader/alaaos/wallpapers}
+DEST=${WALLPAPER_DIR:-/mnt/us/koreader/kindleos/wallpapers}
 
 # check every file first, so nothing is half-sent
 for f in "$@"; do
@@ -34,4 +34,4 @@ for f in "$@"; do
     $SSH "$HOST" "cat > '$DEST/$name'" < "$f"
     echo "sent: $name"; sent=$((sent + 1))
 done
-echo "Done: $sent sent, $skipped skipped. On the Kindle: Alaa OS > Wallpapers."
+echo "Done: $sent sent, $skipped skipped. On the Kindle: KindleOS > Wallpapers."

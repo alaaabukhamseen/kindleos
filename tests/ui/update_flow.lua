@@ -1,18 +1,18 @@
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local UIManager = require("ui/uimanager")
 local DataStorage = require("datastorage")
 local lfs = require("libs/libkoreader-lfs")
-local Sync = require("alaaos.sync")
-local Update = require("alaaos.update")
-local UpdateUI = require("alaaos.update_ui")
+local Sync = require("kindleos.sync")
+local Update = require("kindleos.update")
+local UpdateUI = require("kindleos.update_ui")
 -- the buttons must not really restart the test run: record the calls (the real restart has its own test at the end)
 local real_restart_now = UpdateUI.restart_now
 local restart_calls = 0
 UpdateUI.restart_now = function() restart_calls = restart_calls + 1 end
 
-local site, device_pw = os.getenv("ALAAOS_SITE"), os.getenv("ALAAOS_DEVICE_PW")
-local data = os.getenv("ALAAOS_SITE_DATA")
-local key_file, publisher, plugin_src = os.getenv("ALAAOS_TEST_KEY_FILE"), os.getenv("ALAAOS_PUBLISH"), os.getenv("ALAAOS_PLUGIN_SRC")
+local site, device_pw = os.getenv("KINDLEOS_SITE"), os.getenv("KINDLEOS_DEVICE_PW")
+local data = os.getenv("KINDLEOS_SITE_DATA")
+local key_file, publisher, plugin_src = os.getenv("KINDLEOS_TEST_KEY_FILE"), os.getenv("KINDLEOS_PUBLISH"), os.getenv("KINDLEOS_PLUGIN_SRC")
 local plugin = Update.plugin_dir()
 local current = Update.version() -- the installed version, whatever it is
 
@@ -23,14 +23,14 @@ local function tree_hash(dir)
     local p = io.popen("cd '" .. dir .. "' && find . -type f -print0 | sort -z | xargs -0 md5sum | md5sum")
     local out = p:read("*a"); p:close(); return out
 end
-local gh, gh_log = os.getenv("ALAAOS_GH_DIR"), os.getenv("ALAAOS_GH_LOG")
+local gh, gh_log = os.getenv("KINDLEOS_GH_DIR"), os.getenv("KINDLEOS_GH_LOG")
 -- publish(variant) puts a test update where "GitHub" has it; publish(variant, data .. "/updates") puts it on the website instead
 local function publish(variant, to)
     return sh(string.format("python3 -I '%s' %s '%s' '%s' '%s' >/dev/null", publisher, variant, to or gh, plugin_src, key_file))
 end
 local function gh_requests() return read(gh_log) or "" end
 local function installed_version(dir)
-    local f = loadfile(dir .. "/alaaos/version.lua"); if not f then return nil end
+    local f = loadfile(dir .. "/kindleos/version.lua"); if not f then return nil end
     setfenv(f, {}); return f()
 end
 local function request_log() return read(data .. "/server.log") or "" end
@@ -50,7 +50,7 @@ H.step(0.5, function()
     H.check("set up sync", (Sync.set_credentials(site, device_pw)), true)
     local r = Sync.run()
     H.check("a normal sync works", r.ok, true)
-    local Home = require("alaaos.home")
+    local Home = require("kindleos.home")
     UIManager:show(Home:new{})
 end)
 
@@ -89,7 +89,7 @@ local bad = {
     { "symlink", "refused" },
     { "badsyntax", "broken file" },
     { "lyingversion", "says it is not" },
-    { "missingfile", "missing alaaos/home.lua" },
+    { "missingfile", "missing kindleos/home.lua" },
 }
 for _, case in ipairs(bad) do
     H.step(0.1, function()
@@ -103,9 +103,9 @@ for _, case in ipairs(bad) do
         if not (err or ""):find(case[2], 1, true) then H.log("info: got: " .. tostring(err)) end
         H.check(case[1] .. ": plugin folder unchanged", tree_hash(plugin), before)
         H.check(case[1] .. ": no half-installed folders", exists(plugin .. ".new") or exists(plugin .. ".old"), false)
-        H.check(case[1] .. ": nothing written outside", exists("/tmp/alaaos_update_probe"), false)
-        H.check(case[1] .. ": no leftover download", exists(DataStorage:getDataDir() .. "/alaaos/update/alaaos-99.0.0.zip.part")
-            or exists(DataStorage:getDataDir() .. "/alaaos/update/alaaos-99.0.0.zip"), false)
+        H.check(case[1] .. ": nothing written outside", exists("/tmp/kindleos_update_probe"), false)
+        H.check(case[1] .. ": no leftover download", exists(DataStorage:getDataDir() .. "/kindleos/update/kindleos-99.0.0.zip.part")
+            or exists(DataStorage:getDataDir() .. "/kindleos/update/kindleos-99.0.0.zip"), false)
     end)
 end
 
@@ -124,7 +124,7 @@ H.step(0.1, function()
     H.check("older version (downgrade) is not installed", ok, false)
     H.check("still untouched", tree_hash(plugin), before)
     -- nothing published at all
-    sh("rm -f '" .. gh .. "'/alaaos-*")
+    sh("rm -f '" .. gh .. "'/kindleos-*")
     H.check("no update when nothing is published", Update.check().state, "none")
     -- problems with the release listing itself
     for _, case in ipairs({ { "ratelimit", "wait a bit" }, { "badurl", "no signed update files" }, { "nojson", "no signed update files" }, { "badtag", nil } }) do
@@ -140,7 +140,7 @@ H.step(0.1, function()
     end
     publish("good"); sh("rm -f '" .. gh .. "/_mode'")
     -- GitHub has nothing but your website has an update: the website is the backup route
-    sh("rm -f '" .. gh .. "'/alaaos-*")
+    sh("rm -f '" .. gh .. "'/kindleos-*")
     publish("good", data .. "/updates")
     local w = Update.check()
     H.check("backup route: the website offers the update when GitHub has none", w.state .. ":" .. tostring(w.info and w.info.source), "newer:website")
@@ -150,9 +150,9 @@ H.step(0.1, function()
         Sync.set_credentials(site, "wrong-password-xx")
         local state = Update.check().state; Sync.set_credentials(site, device_pw); return state end)(), "none")
     -- the user's own data must survive an update
-    sh("mkdir -p '" .. DataStorage:getSettingsDir() .. "' '" .. DataStorage:getDataDir() .. "/alaaos/wallpapers'")
-    local f = io.open(DataStorage:getSettingsDir() .. "/alaaos_chess.lua", "wb"); f:write("saved-game"); f:close()
-    f = io.open(DataStorage:getDataDir() .. "/alaaos/wallpapers/mine.png", "wb"); f:write("my-wallpaper"); f:close()
+    sh("mkdir -p '" .. DataStorage:getSettingsDir() .. "' '" .. DataStorage:getDataDir() .. "/kindleos/wallpapers'")
+    local f = io.open(DataStorage:getSettingsDir() .. "/kindleos_chess.lua", "wb"); f:write("saved-game"); f:close()
+    f = io.open(DataStorage:getDataDir() .. "/kindleos/wallpapers/mine.png", "wb"); f:write("my-wallpaper"); f:close()
 end)
 
 -- the good update, through the real screens
@@ -179,12 +179,12 @@ H.step(1.0, function()
 end)
 H.step(1.0, function()
     H.check("installed: new version is in place", installed_version(plugin), "99.0.0")
-    H.check("new file from the update is there", read(plugin .. "/alaaos/marker.txt"), "new-version-marker\n")
+    H.check("new file from the update is there", read(plugin .. "/kindleos/marker.txt"), "new-version-marker\n")
     H.check("the previous version is kept", installed_version(plugin .. ".old"), current)
     H.check("no staging folder left", exists(plugin .. ".new"), false)
-    H.check("no download left", exists(DataStorage:getDataDir() .. "/alaaos/update/alaaos-99.0.0.zip"), false)
-    H.check("saved game untouched", read(DataStorage:getSettingsDir() .. "/alaaos_chess.lua"), "saved-game")
-    H.check("wallpaper untouched", read(DataStorage:getDataDir() .. "/alaaos/wallpapers/mine.png"), "my-wallpaper")
+    H.check("no download left", exists(DataStorage:getDataDir() .. "/kindleos/update/kindleos-99.0.0.zip"), false)
+    H.check("saved game untouched", read(DataStorage:getSettingsDir() .. "/kindleos_chess.lua"), "saved-game")
+    H.check("wallpaper untouched", read(DataStorage:getDataDir() .. "/kindleos/wallpapers/mine.png"), "my-wallpaper")
     H.check("the update key is untouched", Update.key() ~= nil, true)
     local c = UIManager:getTopmostVisibleWidget()
     H.check("a restart is offered", tostring(c.text):find("restart") ~= nil, true)
@@ -210,7 +210,7 @@ H.step(0.4, function()
 end)
 H.step(0.4, function()
     local c = UIManager:getTopmostVisibleWidget()
-    H.check("going back asks first", tostring(c.text):find("Go back to Alaa OS " .. current) ~= nil, true)
+    H.check("going back asks first", tostring(c.text):find("Go back to KindleOS " .. current) ~= nil, true)
     UIManager:close(c)
     c.ok_callback()
 end)
@@ -218,7 +218,7 @@ H.step(0.6, function()
     H.check("going back asks KOReader to restart", restart_calls, 1)
     H.check("rolled back to the old version", installed_version(plugin), current)
     H.check("the newer one is now the saved copy", installed_version(plugin .. ".old"), "99.0.0")
-    H.check("the old copy has no marker file", exists(plugin .. "/alaaos/marker.txt"), false)
+    H.check("the old copy has no marker file", exists(plugin .. "/kindleos/marker.txt"), false)
     UIManager:close(UIManager:getTopmostVisibleWidget())
     H.check("going forward again works", (Update.rollback()), true)
     H.check("back on 99.0.0", installed_version(plugin), "99.0.0")
@@ -239,12 +239,12 @@ H.step(0.2, function()
     if not ok then H.log("info: " .. tostring(err)) end
     H.check("real release is in place", installed_version(plugin), "99.1.0")
     H.check("the version before it is the saved copy", installed_version(plugin .. ".old"), "99.0.0")
-    H.check("the real release has the plugin files", exists(plugin .. "/main.lua") and exists(plugin .. "/alaaos/chess/ai.lua") and exists(plugin .. "/alaaos/update.lua"), true)
+    H.check("the real release has the plugin files", exists(plugin .. "/main.lua") and exists(plugin .. "/kindleos/chess/ai.lua") and exists(plugin .. "/kindleos/update.lua"), true)
     H.check("the release extras were not copied into the plugin", exists(plugin .. "/INSTALL.txt") or exists(plugin .. "/install_to_kindle.sh"), false)
 end)
 H.step(0.3, function()
     -- pressing Restart now must really restart: KOReader's Restart event, and the exit-with-85 fallback after 3 s
-    local UI = require("alaaos.update_ui")
+    local UI = require("kindleos.update_ui")
     H.restarted, H.event_seen = false, false
     local old_restart = UIManager.restartKOReader
     local old_broadcast = UIManager.broadcastEvent

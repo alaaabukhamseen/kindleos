@@ -1,9 +1,9 @@
 -- Runs inside headless KOReader (see run_ui_test.sh). Plays chess through the real widgets.
 local UIManager = require("ui/uimanager")
 local Device = require("device")
-local Rules = require("alaaos.chess.rules")
+local Rules = require("kindleos.chess.rules")
 
-local dir = os.getenv("ALAAOS_SHOTS")
+local dir = os.getenv("KINDLEOS_SHOTS")
 local report = io.open(dir .. "/report.txt", "a")
 local fails = 0
 local function log(s) report:write(s .. "\n"); report:flush() end
@@ -45,21 +45,21 @@ end
 local home, screen
 
 step(0.5, function()
-    home = find("alaaos_home")
-    check("launcher flag opened Alaa OS home at start-up", home ~= nil, true)
-    check("flag file removed (one-shot)", io.open(os.getenv("KO_HOME") .. "/alaaos_open_home") == nil, true)
+    home = find("kindleos_home")
+    check("launcher flag opened KindleOS home at start-up", home ~= nil, true)
+    check("flag file removed (one-shot)", io.open(os.getenv("KO_HOME") .. "/kindleos_open_home") == nil, true)
     shot("01_home")
 end)
 step(0.3, function() home:openGames(); end)
 step(0.5, function() shot("02_games_menu") end)
 step(0.1, function()
     -- tap the "Chess" button in the dialog
-    local Games = require("alaaos.games")
+    local Games = require("kindleos.games")
     UIManager:close(UIManager:getTopmostVisibleWidget())
     Games[1].open()
 end)
 step(0.8, function()
-    screen = find("alaaos_chess")
+    screen = find("kindleos_chess")
     check("chess screen is open", screen ~= nil, true)
     check("fresh game, human is white", screen.human, 1)
     shot("03_chess_start")
@@ -72,7 +72,7 @@ step(0.2, function()
 end)
 step(0.4, function()
     local top = UIManager:getTopmostVisibleWidget()
-    check("the status panel is on top of the board", top and top.name, "alaaos_status_panel")
+    check("the status panel is on top of the board", top and top.name, "kindleos_status_panel")
     if top then top:onTap() end
 end)
 step(0.2, function()
@@ -129,14 +129,14 @@ step(4.5, function()
     local moves_before = #screen.game.history
     check("game progressed", moves_before >= 2, true)
     screen:onClose()
-    check("closed screen leaves the stack", find("alaaos_chess"), nil)
-    local Games = require("alaaos.games")
+    check("closed screen leaves the stack", find("kindleos_chess"), nil)
+    local Games = require("kindleos.games")
     Games[1].open()
     screen = nil
     return moves_before
 end)
 step(0.8, function()
-    screen = find("alaaos_chess")
+    screen = find("kindleos_chess")
     check("reopened screen restores the saved game", #screen.game.history >= 2, true)
     shot("08_restored")
     -- start as black: the computer must move first, board flipped

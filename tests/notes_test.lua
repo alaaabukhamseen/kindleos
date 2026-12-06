@@ -1,10 +1,10 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
+package.path = "kindleos.koplugin/?.lua;" .. package.path
 -- only the pure rules (merge, clean) are tested here; the sync and the screens run inside KOReader (tests/ui/notes_flow.lua)
 package.preload["datastorage"] = function() return { getSettingsDir = function() return "/tmp" end } end
 package.preload["json"] = function() return { encode = function() return "" end, decode = function() return {} end } end
 package.preload["luasettings"] = function() return {} end
-package.preload["alaaos.net"] = function() return {} end
-local N = require("alaaos.notes")
+package.preload["kindleos.net"] = function() return {} end
+local N = require("kindleos.notes")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1

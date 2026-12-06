@@ -1,6 +1,6 @@
--- alaaos/tools/calc.lua: the calculator's arithmetic and number formatting.
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local Calc = require("alaaos.tools.calc")
+-- kindleos/tools/calc.lua: the calculator's arithmetic and number formatting.
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local Calc = require("kindleos.tools.calc")
 local fails, total = 0, 0
 local function check(name, got, want)
     total = total + 1

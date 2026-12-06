@@ -1,14 +1,14 @@
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local UIManager = require("ui/uimanager")
-local Sync = require("alaaos.sync")
-local SyncUI = require("alaaos.sync_ui")
-local Home = require("alaaos.home")
-local site, device_pw = os.getenv("ALAAOS_SITE"), os.getenv("ALAAOS_DEVICE_PW")
+local Sync = require("kindleos.sync")
+local SyncUI = require("kindleos.sync_ui")
+local Home = require("kindleos.home")
+local site, device_pw = os.getenv("KINDLEOS_SITE"), os.getenv("KINDLEOS_DEVICE_PW")
 local home
 
 H.step(0.5, function()
     H.dismiss_popups()
-    local old = H.find("alaaos_home"); if old then UIManager:close(old) end
+    local old = H.find("kindleos_home"); if old then UIManager:close(old) end
     H.check("not connected yet", Sync.is_configured(), false)
     home = Home:new{}
     UIManager:show(home)
@@ -31,7 +31,7 @@ end)
 H.step(0.05, function()
     -- a double tap must not run the action twice
     local n = 0
-    local t = require("alaaos.uikit").Tile:new{ icon = "", label = "x", width = 100, height = 100, callback = function() n = n + 1 end }
+    local t = require("kindleos.uikit").Tile:new{ icon = "", label = "x", width = 100, height = 100, callback = function() n = n + 1 end }
     t:onTap(); t:onTap()
     H.double_tap_tile = function() return n end
 end)
@@ -50,16 +50,16 @@ H.step(0.2, function()
     UIManager:sendEvent(require("ui/event"):new("Gesture", { ges = "tap", pos = require("ui/geometry"):new{ x = d.x + d.w / 2, y = d.y + d.h / 2, w = 0, h = 0 } }))
 end)
 H.step(1.0, function()
-    local term = H.find("alaaos_terminal")
-    H.check("the Terminal tile opens the Alaa OS terminal", term ~= nil, true)
+    local term = H.find("kindleos_terminal")
+    H.check("the Terminal tile opens the KindleOS terminal", term ~= nil, true)
     H.check("it started a shell", term and term.s and term.s.pty ~= nil, true)
     H.shot("71_terminal")
     if term then term:endTab() end
 end)
 H.step(0.2, function()
-    -- Alaa OS adds Arabic to the keyboard's globe key once, and never removes or re-adds anything
-    local K = require("alaaos.keyboard")
-    G_reader_settings:delSetting("alaaos_arabic_keyboard_added")
+    -- KindleOS adds Arabic to the keyboard's globe key once, and never removes or re-adds anything
+    local K = require("kindleos.keyboard")
+    G_reader_settings:delSetting("kindleos_arabic_keyboard_added")
     G_reader_settings:saveSetting("keyboard_layouts", { "en", "fr" })
     H.check("Arabic is added to the layouts", K.enable_arabic_once(), true)
     H.check("the existing layouts stay in front", table.concat(G_reader_settings:readSetting("keyboard_layouts"), ","), "en,fr,ar")
@@ -73,7 +73,7 @@ H.step(0.2, function()
     G_reader_settings:saveSetting("keyboard_layouts", { "en", "ar" })
 end)
 H.step(0.2, function()
-    local home = H.find("alaaos_home")
+    local home = H.find("kindleos_home")
     H.check("the home screen has 7 tiles (with Terminal and Tools) and no Status tile", #home.tiles, 7)
     for _, t in ipairs(home.tiles) do H.check("no tile is called Status", t.label ~= "Status", true) end
 end)
@@ -84,13 +84,13 @@ H.step(0.4, function()
 end)
 H.step(0.5, function()
     local top = UIManager:getTopmostVisibleWidget()
-    H.check("swiping down from the top shows the status panel", top and top.name, "alaaos_status_panel")
-    local L = require("alaaos.statuspanel").lines()
+    H.check("swiping down from the top shows the status panel", top and top.name, "kindleos_status_panel")
+    local L = require("kindleos.statuspanel").lines()
     H.check("it shows the time, date and battery", L.time:match("^%d%d:%d%d$") ~= nil and #L.date > 5 and L.battery:find("Battery", 1, true) ~= nil, true)
     H.shot("73_status_panel")
     top:update() -- the panel refreshes itself while open: re-reading must work
     H.check("the open panel can refresh itself", top.w_time.text:match("^%d%d:%d%d$") ~= nil, true)
-    local SP = require("alaaos.statuspanel")
+    local SP = require("kindleos.statuspanel")
     -- brightness: a fake power device records what the buttons would do
     local fake = { fl_min = 0, fl_max = 24, level = 10, on = true,
         frontlightIntensity = function(s) return s.level end, isFrontlightOn = function(s) return s.on end,
@@ -140,18 +140,18 @@ H.step(0.5, function()
     UIManager:sendEvent(require("ui/event"):new("Gesture", { ges = "tap", pos = require("ui/geometry"):new{ x = pb.x + pb.w / 2, y = pb.y + pb.h / 2, w = 0, h = 0 } }))
     H.after_plus = function()
         H.check("tapping + reaches the + button", plus_calls, 1)
-        H.check("and the panel stays open", H.find("alaaos_status_panel") ~= nil, true)
+        H.check("and the panel stays open", H.find("kindleos_status_panel") ~= nil, true)
         SP.change_light = real_change
         UIManager:close(with_light)
     
     end
     Device.hasFrontlight = real_has
-    if top and top.name == "alaaos_status_panel" then top:onTap() end
+    if top and top.name == "kindleos_status_panel" then top:onTap() end
 end)
 H.step(0.5, function() H.after_plus() end)
 H.step(0.4, function()
     local top = UIManager:getTopmostVisibleWidget()
-    H.check("a tap closes the status panel", top and top.name ~= "alaaos_status_panel", true)
+    H.check("a tap closes the status panel", top and top.name ~= "kindleos_status_panel", true)
 end)
 H.step(0.4, function()
     H.check("status now names the website", home.status.text:find("Connected to 127.0.0.1:3055", 1, true) ~= nil, true)
@@ -172,13 +172,13 @@ H.step(1.5, function()
     H.shot("71_home_connected")
 end)
 H.step(0.4, function()
-    -- Continue reading: KOReader remembers the last book; Alaa OS shows it with its progress
+    -- Continue reading: KOReader remembers the last book; KindleOS shows it with its progress
     local path = Sync.library_dir() .. "/Books/Dune.epub"
     G_reader_settings:saveSetting("lastfile", path)
     local ds = require("docsettings"):open(path)
     ds:saveSetting("percent_finished", 0.42)
     ds:flush()
-    local c = require("alaaos.continue").current()
+    local c = require("kindleos.continue").current()
     H.check("Continue reading finds the last book", c and c.title, "Dune")
     H.check("and its progress", c and math.floor(c.percent * 100 + 0.5), 42)
     local again = Home:new{}
@@ -188,7 +188,7 @@ H.step(0.4, function()
 end)
 H.step(0.4, function()
     -- Check connection: one small request, and a plain answer
-    require("alaaos.sync_ui").check()
+    require("kindleos.sync_ui").check()
 end)
 H.step(0.6, function()
     local top = UIManager:getTopmostVisibleWidget()
@@ -208,7 +208,7 @@ H.step(0.4, function()
     H.shot("72_connection_menu")
     UIManager:close(d)
     -- after turning the Kindle off and on (a fresh start) the login is still there
-    local fresh = require("luasettings"):open(require("datastorage"):getSettingsDir() .. "/alaaos_sync.lua")
+    local fresh = require("luasettings"):open(require("datastorage"):getSettingsDir() .. "/kindleos_sync.lua")
     H.check("the login is on disk for the next start", fresh:readSetting("password"), device_pw)
     H.check("a new home screen still says connected", Home:new{}.status.text:find("Connected to", 1, true) ~= nil, true)
 end)

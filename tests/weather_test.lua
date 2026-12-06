@@ -1,5 +1,5 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local W = require("alaaos.weather")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local W = require("kindleos.weather")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1

@@ -1,5 +1,5 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local L = require("alaaos.barra.logic")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local L = require("kindleos.barra.logic")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1

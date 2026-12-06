@@ -1,8 +1,8 @@
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local UIManager = require("ui/uimanager")
-local Screen = require("alaaos.checkers.screen")
-local Rules = require("alaaos.checkers.rules")
-local Games = require("alaaos.games")
+local Screen = require("kindleos.checkers.screen")
+local Rules = require("kindleos.checkers.rules")
+local Games = require("kindleos.games")
 local sq = Rules.square
 local screen
 
@@ -14,14 +14,14 @@ end
 
 H.step(0.5, function()
     H.dismiss_popups()
-    local old = H.find("alaaos_home"); if old then UIManager:close(old) end
+    local old = H.find("kindleos_home"); if old then UIManager:close(old) end
     local names = {}
     for _, g in ipairs(Games) do names[#names + 1] = g.id end
     H.check("checkers is in the games list", table.concat(names, ","):find("checkers", 1, true) ~= nil, true)
     for _, g in ipairs(Games) do if g.id == "checkers" then g.open() end end
 end)
 H.step(0.6, function()
-    screen = H.find("alaaos_checkers")
+    screen = H.find("kindleos_checkers")
     H.check("the checkers screen opens", screen ~= nil, true)
     local top = UIManager:getTopmostVisibleWidget()
     H.check("it asks how to play first", top and top.title, "New game")
@@ -104,6 +104,6 @@ H.step(2.0, function()
     H.check("it is Black's (your) move", screen.status.text, "Your move (Black)")
     H.shot("105_checkers_as_black")
     screen:onClose()
-    H.check("closing removes the screen", H.find("alaaos_checkers"), nil)
+    H.check("closing removes the screen", H.find("kindleos_checkers"), nil)
 end)
 H.run()

@@ -1,12 +1,12 @@
--- alaaos/repaint.lua: one full flash a moment after something opens, never several.
-package.path = "alaaos.koplugin/?.lua;" .. package.path
+-- kindleos/repaint.lua: one full flash a moment after something opens, never several.
+package.path = "kindleos.koplugin/?.lua;" .. package.path
 local scheduled, dirty = {}, {}
 package.loaded["ui/uimanager"] = {
     scheduleIn = function(_, delay, fn) scheduled[#scheduled + 1] = { delay = delay, fn = fn } end,
     unschedule = function(_, fn) for i = #scheduled, 1, -1 do if scheduled[i].fn == fn then table.remove(scheduled, i) end end end,
     setDirty = function(_, what, mode) dirty[#dirty + 1] = tostring(what) .. ":" .. tostring(mode) end,
 }
-local Repaint = require("alaaos.repaint")
+local Repaint = require("kindleos.repaint")
 local fails, total = 0, 0
 local function check(name, got, want)
     total = total + 1

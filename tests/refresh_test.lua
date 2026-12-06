@@ -1,14 +1,14 @@
--- alaaos/refresh.lua: per-screen flash settings.
-package.path = "alaaos.koplugin/?.lua;" .. package.path
+-- kindleos/refresh.lua: per-screen flash settings.
+package.path = "kindleos.koplugin/?.lua;" .. package.path
 package.preload["gettext"] = function() return function(s) return s end end
 local flashes = 0
-package.preload["alaaos.repaint"] = function() return { full = function() flashes = flashes + 1 end } end
+package.preload["kindleos.repaint"] = function() return { full = function() flashes = flashes + 1 end } end
 local store = {}
 G_reader_settings = {
     readSetting = function(_, k) return store[k] end,
     saveSetting = function(_, k, v) store[k] = v end,
 }
-local R = require("alaaos.refresh")
+local R = require("kindleos.refresh")
 local fails, total = 0, 0
 local function check(name, got, want)
     total = total + 1
@@ -29,7 +29,7 @@ R.set("terminal", "every", 0)
 for _ = 1, 200 do R.tick("terminal") end
 check("never means never", flashes, 1)
 check("a screen that does not exist", R.set("nope", "open", true), false); check("a setting that does not exist", R.set("home", "colour", 1), false)
-store.alaaos_refresh = { home = { open = "junk", every = -5 }, terminal = "oops" }
+store.kindleos_refresh = { home = { open = "junk", every = -5 }, terminal = "oops" }
 check("junk in the settings file is ignored (open)", R.get("home").open, true); check("junk every", R.get("home").every, 0)
 check("junk table", R.get("terminal").every, 40)
 local called = 0

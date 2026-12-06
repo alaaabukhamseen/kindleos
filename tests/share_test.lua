@@ -1,10 +1,10 @@
--- alaaos/term/share.lua: long terminal text keeps its end, cut at a letter; the note gets a title.
-package.path = "alaaos.koplugin/?.lua;" .. package.path
+-- kindleos/term/share.lua: long terminal text keeps its end, cut at a letter; the note gets a title.
+package.path = "kindleos.koplugin/?.lua;" .. package.path
 local saved
-package.preload["alaaos.notes"] = function()
+package.preload["kindleos.notes"] = function()
     return { MAX_TEXT = 20, put = function(id, text, title) saved = { id = id, text = text, title = title }; return { text = text, title = title } end }
 end
-local Share = require("alaaos.term.share")
+local Share = require("kindleos.term.share")
 local fails, total = 0, 0
 local function check(name, got, want)
     total = total + 1

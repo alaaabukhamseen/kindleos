@@ -1,12 +1,12 @@
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local UIManager = require("ui/uimanager")
 local lfs = require("libs/libkoreader-lfs")
-local W = require("alaaos.wallpapers")
-local WUI = require("alaaos.wallpapers_ui")
+local W = require("kindleos.wallpapers")
+local WUI = require("kindleos.wallpapers_ui")
 local Screensaver = require("ui/screensaver")
 
 ORIG = nil
-local tool = os.getenv("ALAAOS_UI_DIR") .. "/../../tools/make_wallpaper.py"
+local tool = os.getenv("KINDLEOS_UI_DIR") .. "/../../tools/make_wallpaper.py"
 local function sh(cmd) local ok = os.execute(cmd); return ok == true or ok == 0 end
 local function size_of(path) return lfs.attributes(path, "size") end
 local function screensaver_pick()
@@ -23,7 +23,7 @@ H.step(0.5, function()
     sh("mkdir -p '" .. dir .. "'")
     H.check("make a_one", sh("python3 -I '" .. tool .. "' text ONE -o '" .. dir .. "/a_one.png'"), true)
     H.check("make b_two", sh("python3 -I '" .. tool .. "' text TWO --invert -o '" .. dir .. "/b_two.png'"), true)
-    H.check("make c_three", sh("python3 -I '" .. tool .. "' text THREE --author Alaa -o '" .. dir .. "/c_three.png'"), true)
+    H.check("make c_three", sh("python3 -I '" .. tool .. "' text THREE --author Tester -o '" .. dir .. "/c_three.png'"), true)
     local f = io.open(dir .. "/notes.txt", "w"); f:write("not a picture"); f:close()
     sh("mkdir -p '" .. dir .. "/subfolder'")
     H.check("only real pictures are listed, in order", table.concat(W.list(), ","), "a_one.png,b_two.png,c_three.png")
@@ -100,7 +100,7 @@ end)
 H.step(0.2, function()
     -- no pictures: refuses politely
     local dir = W.dir()
-    sh("mkdir -p /tmp/alaaos_empty_probe")
+    sh("mkdir -p /tmp/kindleos_empty_probe")
     local keep = dir .. "_kept"
     sh("mv '" .. dir .. "' '" .. keep .. "' && mkdir -p '" .. dir .. "'")
     H.check("use_all refuses with no pictures", (W.use_all(true)), false)
@@ -147,7 +147,7 @@ H.step(0.5, function()
     d.buttons[2][1].callback() -- b_two.png -> preview
 end)
 H.step(0.8, function()
-    local p = H.find("alaaos_wallpaper_preview")
+    local p = H.find("kindleos_wallpaper_preview")
     H.check("preview open", p ~= nil, true)
     H.check("preview names the picture", p.picture, "b_two.png")
     H.shot("34_preview")
@@ -173,7 +173,7 @@ H.step(0.5, function()
     H.shot("35_how_to")
     UIManager:close(m)
     -- home screen has the new button
-    local Home = require("alaaos.home")
+    local Home = require("kindleos.home")
     UIManager:show(Home:new{})
 end)
 H.step(0.5, function()

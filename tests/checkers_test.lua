@@ -1,6 +1,6 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local R = require("alaaos.checkers.rules")
-local AI = require("alaaos.checkers.ai")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local R = require("kindleos.checkers.rules")
+local AI = require("kindleos.checkers.ai")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1

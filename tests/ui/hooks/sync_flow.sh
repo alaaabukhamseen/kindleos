@@ -1,6 +1,6 @@
 # Sourced by run_ui_test.sh before/after KOReader starts: runs the real website code with test data.
 SITE_DIR=$("$HERE/../find_site.sh")
-[ -n "$SITE_DIR" ] || { echo "website repo not found (set ALAAOS_SITE_DIR)"; exit 1; }
+[ -n "$SITE_DIR" ] || { echo "website repo not found (set KINDLEOS_SITE_DIR)"; exit 1; }
 TOOL="$HERE/../../tools/make_wallpaper.py"
 ADMIN_PW=test-password-123
 DEVICE_PW=kindle-only-123
@@ -22,11 +22,11 @@ pre() {
     EVIL_PID=$!
     for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:3055/ && break; sleep 0.1; done
     curl -s -X PUT -u "kindle:$ADMIN_PW" -H 'Content-Type: application/json' http://127.0.0.1:3055/api/config -d '{
-      "settings": {"night_mode": true, "full_refresh_count": 9, "copt_font_size": 28, "language": "ar", "auto_suspend_timeout_seconds": 1200, "alaaos_auto_sync": true, "screensaver_show_message": true},
+      "settings": {"night_mode": true, "full_refresh_count": 9, "copt_font_size": 28, "language": "ar", "auto_suspend_timeout_seconds": 1200, "kindleos_auto_sync": true, "screensaver_show_message": true},
       "wallpaper": {"mode": "single", "single": "b_two.png"}}' > "$SITE_DATA/seed-config.json"
-    rm -f /tmp/alaaos_evil_probe
-    export ALAAOS_SITE=http://127.0.0.1:3055 ALAAOS_EVIL=http://127.0.0.1:3056 ALAAOS_SITE_DATA="$SITE_DATA" \
-           ALAAOS_ADMIN_PW=$ADMIN_PW ALAAOS_DEVICE_PW=$DEVICE_PW ALAAOS_EVIL_REPORT="$EVIL_REPORT"
+    rm -f /tmp/kindleos_evil_probe
+    export KINDLEOS_SITE=http://127.0.0.1:3055 KINDLEOS_EVIL=http://127.0.0.1:3056 KINDLEOS_SITE_DATA="$SITE_DATA" \
+           KINDLEOS_ADMIN_PW=$ADMIN_PW KINDLEOS_DEVICE_PW=$DEVICE_PW KINDLEOS_EVIL_REPORT="$EVIL_REPORT"
 }
 
 post() {

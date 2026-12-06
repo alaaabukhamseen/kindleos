@@ -12,14 +12,14 @@ for t in tests/*_test.lua; do
     "$LUAJIT" "$t" || status=1
 done
 echo "== version number is the same in VERSION and in the plugin"
-INSIDE=$(sed -n 's/^return "\(.*\)"$/\1/p' alaaos.koplugin/alaaos/version.lua)
+INSIDE=$(sed -n 's/^return "\(.*\)"$/\1/p' kindleos.koplugin/kindleos/version.lua)
 [ "$(cat VERSION)" = "$INSIDE" ] && echo "same ($INSIDE)" || { echo "DIFFERENT: VERSION=$(cat VERSION) plugin=$INSIDE"; status=1; }
 echo "== the list of settings is identical here and on the website"
 SITE=$(tests/find_site.sh)
 if [ -n "$SITE" ]; then
-    cmp alaaos.koplugin/alaaos/settings_schema.json "$SITE/lib/settings-schema.json" && echo "identical" || status=1
+    cmp kindleos.koplugin/kindleos/settings_schema.json "$SITE/lib/settings-schema.json" && echo "identical" || status=1
 else
-    echo "skipped (website repo not found; set ALAAOS_SITE_DIR)"
+    echo "skipped (website repo not found; set KINDLEOS_SITE_DIR)"
 fi
 for t in tests/wallpaper_tool_test.py tests/sign_update_test.py tests/publish_update_test.py; do
     echo "== $t"

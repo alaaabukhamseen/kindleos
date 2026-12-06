@@ -1,9 +1,9 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
+package.path = "kindleos.koplugin/?.lua;" .. package.path
 -- The words are checked and cached without KOReader: only the little bits it needs are faked here.
-package.preload["datastorage"] = function() return { getSettingsDir = function() return "/tmp/alaaos-wordpacks-test" end } end
+package.preload["datastorage"] = function() return { getSettingsDir = function() return "/tmp/kindleos-wordpacks-test" end } end
 package.preload["json"] = function() return { encode = function() return "" end, decode = function() return nil end } end
 package.preload["libs/libkoreader-lfs"] = function() return { attributes = function() return nil end } end
-local W = require("alaaos.wordpacks")
+local W = require("kindleos.wordpacks")
 
 local failures, checks = 0, 0
 local function check(name, got, want)
@@ -62,14 +62,14 @@ check("no empty word is kept", tidy and tidy.hangman.en[1].words[2], "DOG")
 
 -- which words a game gets ---------------------------------------------------------------------
 W._doc = nil
-check("with nothing saved, hangman uses its built-in words", require("alaaos.hangman.logic").lists("english")[1].category, "Animals")
-check("with nothing saved, barra uses its built-in words", require("alaaos.barra.logic").categories("ar")[1].name, "أكلات")
+check("with nothing saved, hangman uses its built-in words", require("kindleos.hangman.logic").lists("english")[1].category, "Animals")
+check("with nothing saved, barra uses its built-in words", require("kindleos.barra.logic").categories("ar")[1].name, "أكلات")
 W._doc = { revision = "r1", packs = { hangman = { en = { { category = "Website", words = { "sent" } } } }, barra = { en = { { category = "W", words = { "one", "two" } } } } } }
-check("a saved list is used by hangman", require("alaaos.hangman.logic").lists("english")[1].category, "Website")
-check("a saved list is used by barra", require("alaaos.barra.logic").categories("en")[1].name, "W")
-check("barra can deal from the saved words", require("alaaos.barra.logic").deal(3, 1, function() return 1 end, "en").category, "W")
-check("the other language still has the built-in words", require("alaaos.hangman.logic").lists("arabic")[1].category, "حيوانات")
-check("hangman can pick from the saved words", require("alaaos.hangman.logic").pick("english", 1, function() return 1 end).word, "sent")
+check("a saved list is used by hangman", require("kindleos.hangman.logic").lists("english")[1].category, "Website")
+check("a saved list is used by barra", require("kindleos.barra.logic").categories("en")[1].name, "W")
+check("barra can deal from the saved words", require("kindleos.barra.logic").deal(3, 1, function() return 1 end, "en").category, "W")
+check("the other language still has the built-in words", require("kindleos.hangman.logic").lists("arabic")[1].category, "حيوانات")
+check("hangman can pick from the saved words", require("kindleos.hangman.logic").pick("english", 1, function() return 1 end).word, "sent")
 W._doc = nil
 
 -- saving refuses nonsense before it touches the file ------------------------------------------

@@ -1,6 +1,6 @@
--- alaaos/tools/dates.lua: calendar arithmetic, checked against known dates.
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local D = require("alaaos.tools.dates")
+-- kindleos/tools/dates.lua: calendar arithmetic, checked against known dates.
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local D = require("kindleos.tools.dates")
 local fails, total = 0, 0
 local function check(name, got, want)
     total = total + 1

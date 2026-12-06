@@ -1,9 +1,9 @@
--- Runs inside headless KOReader. Opens the Alaa OS terminal and types into it by tapping the real on-screen keys.
-local H = dofile(os.getenv("ALAAOS_UI_DIR") .. "/harness.lua")
+-- Runs inside headless KOReader. Opens the KindleOS terminal and types into it by tapping the real on-screen keys.
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
 local UIManager = require("ui/uimanager")
 local Event = require("ui/event")
 local Geom = require("ui/geometry")
-local Terminal = require("alaaos.term.screen")
+local Terminal = require("kindleos.term.screen")
 local Device = require("device")
 local term
 
@@ -91,7 +91,7 @@ H.step(0.6, function()
     local clip = Device.input.getClipboardText()
     H.check("Copy all fills the clipboard", clip ~= nil and clip:find("abc", 1, true) ~= nil, true)
     -- "Copy and send to website": with no website connected the text is saved as a note on the Kindle
-    local Notes = require("alaaos.notes")
+    local Notes = require("kindleos.notes")
     local before = #Notes.list()
     top.button_table:getButtonById("send").callback()
     H.check("send makes a note", #Notes.list(), before + 1)
@@ -165,10 +165,10 @@ H.step(1.5, function()
     tap_at(100, 300)
 end)
 H.step(0.5, function()
-    H.check("a tap then closes the terminal", H.find("alaaos_terminal"), nil)
+    H.check("a tap then closes the terminal", H.find("kindleos_terminal"), nil)
 end)
 -- ---------------------------------------------------------------------------------------------- tabs and staying alive
-local Manager = require("alaaos.term.manager")
+local Manager = require("kindleos.term.manager")
 local t2, s1, s2
 local function type_line(t, text) t:send(text .. "\r") end
 
@@ -186,7 +186,7 @@ H.step(0.8, function()
     t2:onClose()
 end)
 H.step(0.4, function()
-    H.check("hiding closes the screen", H.find("alaaos_terminal"), nil)
+    H.check("hiding closes the screen", H.find("kindleos_terminal"), nil)
     H.check("but the shell is still there", #Manager.sessions, 1)
     H.check("and still running", s1.pty:alive(), true)
     t2 = Terminal.open{ cwd = "/tmp" }
@@ -234,16 +234,16 @@ end)
 H.step(0.6, function()
     H.check("back on tab 1 the output is there", t2.s.emu:text():find("background-done", 1, true) ~= nil, true)
     H.check("and the dot is gone", t2.tabbar:getButtonById("tab1").text:find("\u{2022}", 1, true) == nil, true)
-    os.remove("/tmp/alaaos_bg_ok")
-    type_line(t2, "sleep 1; touch /tmp/alaaos_bg_ok; echo bg-finished")
+    os.remove("/tmp/kindleos_bg_ok")
+    type_line(t2, "sleep 1; touch /tmp/kindleos_bg_ok; echo bg-finished")
 end)
 H.step(0.3, function()
     t2:onClose() -- hide the terminal while the command runs
 end)
 H.step(3.5, function()
-    local f = io.open("/tmp/alaaos_bg_ok", "r")
+    local f = io.open("/tmp/kindleos_bg_ok", "r")
     H.check("a command keeps running while the terminal is hidden", f ~= nil, true)
-    if f then f:close(); os.remove("/tmp/alaaos_bg_ok") end
+    if f then f:close(); os.remove("/tmp/kindleos_bg_ok") end
     H.check("its output was collected while hidden", s1.emu:text():find("bg-finished", 1, true) ~= nil, true)
     t2 = Terminal.open{ cwd = "/tmp" }
 end)
@@ -258,10 +258,10 @@ H.step(0.5, function()
     t2:endTab()
 end)
 H.step(0.5, function()
-    H.check("ending the last tab closes the screen", H.find("alaaos_terminal"), nil)
+    H.check("ending the last tab closes the screen", H.find("kindleos_terminal"), nil)
     H.check("and nothing is left running", #Manager.sessions, 0)
     -- the per-screen refresh setting: with "flash on open" off, opening does not flash
-    local Refresh = require("alaaos.refresh")
+    local Refresh = require("kindleos.refresh")
     Refresh.set("terminal", "open", false)
     flashes = 0
     t2 = Terminal.open{ cwd = "/tmp" }
@@ -269,7 +269,7 @@ end)
 H.step(0.8, function()
     H.check("no flash on open when it is switched off", flashes, 0)
     t2:endTab()
-    require("alaaos.refresh").set("terminal", "open", true)
+    require("kindleos.refresh").set("terminal", "open", true)
     Manager.shutdown()
 end)
 H.run()

@@ -1,7 +1,7 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
+package.path = "kindleos.koplugin/?.lua;" .. package.path
 -- a fake KOReader power device that, like the real one, keeps an answer for 60 seconds until the cache is invalidated
 package.preload["device"] = function() return { getPowerDevice = function() return nil end } end
-local P = require("alaaos.power")
+local P = require("kindleos.power")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1

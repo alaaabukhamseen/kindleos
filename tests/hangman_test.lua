@@ -1,6 +1,6 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local L = require("alaaos.hangman.logic")
-local Words = require("alaaos.hangman.words")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local L = require("kindleos.hangman.logic")
+local Words = require("kindleos.hangman.words")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1
@@ -88,7 +88,7 @@ check("Arabic hamza and diacritics are playable", L.playable("أَسَد", "arab
 check("an English word on the Arabic keyboard is not playable", L.playable("cat", "arabic"), false)
 check("an empty word is not playable", L.playable("", "english"), false)
 check("only spaces is not playable", L.playable("   ", "english"), false)
-package.loaded["alaaos.wordpacks"] = { lists = function(game, lang)
+package.loaded["kindleos.wordpacks"] = { lists = function(game, lang)
     if game == "hangman" and lang == "en" then
         return { { category = "Mixed", words = { "cat", "Spider-Man", "R2D2", "dog" } }, { category = "Bad", words = { "x-y", "3D" } } }
     end
@@ -97,9 +97,9 @@ local web = L.lists("english")
 check("the website's list is used", web[1].category, "Mixed")
 check("unplayable words are dropped", table.concat(web[1].words, ","), "cat,dog")
 check("a category with nothing playable is dropped", #web, 1)
-package.loaded["alaaos.wordpacks"] = { lists = function() return { { category = "Bad", words = { "x-y" } } } end }
+package.loaded["kindleos.wordpacks"] = { lists = function() return { { category = "Bad", words = { "x-y" } } } end }
 check("when nothing is playable the built-in words are used", L.lists("english")[1].category, Words.english[1].category)
-package.loaded["alaaos.wordpacks"] = nil
+package.loaded["kindleos.wordpacks"] = nil
 
 print(string.format("%d checks, %d failures", checks, failures))
 os.exit(failures == 0 and 0 or 1)

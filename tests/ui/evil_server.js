@@ -9,7 +9,7 @@ const manifest = {
   settings: { night_mode: true, evil_setting: 1, full_refresh_count: 9999, home_dir: '/', language: 'klingon' },
   wallpaper: { mode: 'single', single: '../../../etc/passwd' },
   files: [
-    { shelf: 'books', name: '../../../../tmp/alaaos_evil_probe', size: 4, url: 'http://evil.example/x' },
+    { shelf: 'books', name: '../../../../tmp/kindleos_evil_probe', size: 4, url: 'http://evil.example/x' },
     { shelf: 'apps', name: 'tool.zip', size: 3 },
     { shelf: 'books', name: 'good.epub', size: 8 },
     { shelf: 'books', name: 'short.epub', size: 100 },

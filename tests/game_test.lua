@@ -1,6 +1,6 @@
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local Rules = require("alaaos.chess.rules")
-local Game = require("alaaos.chess.game")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local Rules = require("kindleos.chess.rules")
+local Game = require("kindleos.chess.game")
 
 local failures, checks = 0, 0
 local function check(name, got, want)

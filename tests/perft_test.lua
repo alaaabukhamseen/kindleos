@@ -1,6 +1,6 @@
 -- Run: ./run_tests.sh   (uses the LuaJIT that ships with KOReader)
-package.path = "alaaos.koplugin/?.lua;" .. package.path
-local Rules = require("alaaos.chess.rules")
+package.path = "kindleos.koplugin/?.lua;" .. package.path
+local Rules = require("kindleos.chess.rules")
 
 local failures, checks = 0, 0
 local function check(name, got, want)
