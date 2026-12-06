@@ -1,0 +1,22 @@
+-- Takes the terminal picture used in the README (a neutral prompt, no user or computer name).
+-- Run it with:  ./run_ui_test.sh readme_shots.lua   (the picture lands in tests/ui/out/)
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
+local Terminal = require("kindleos.term.screen")
+local term
+H.step(0.5, function()
+    H.dismiss_popups()
+    term = Terminal.open{ cwd = "/", shell = "/bin/sh" }
+end)
+H.step(1.5, function()
+    term:send("echo Hello from KindleOS\r")
+end)
+H.step(0.8, function()
+    term:send("echo This is a real shell, with tabs.\r")
+end)
+H.step(0.8, function()
+    H.check("a shell is running", term.s.pty ~= nil, true)
+    H.check("no personal prompt on screen", term.s.emu:text():find("@", 1, true), nil)
+    H.shot("90_readme_terminal")
+end)
+require("kindleos.term.manager").shutdown()
+H.run()

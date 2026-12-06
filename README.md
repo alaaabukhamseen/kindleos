@@ -1,5 +1,9 @@
 # KindleOS
 
+![KindleOS: home screen, chess, terminal and spin the wheel](docs/screenshots/overview.png)
+
+*Pictures are KindleOS running in KOReader on a computer at the Paperwhite 4's screen size, not photos of a Kindle.*
+
 A home screen and tools for a jailbroken Kindle (Paperwhite 4), running inside KOReader. It adds a book called **KindleOS** to
 your Kindle home screen. Tap it and you get:
 
@@ -18,6 +22,14 @@ your Kindle home screen. Tap it and you get:
 - **Update**: updates KindleOS itself, but **only when you press it**. KindleOS never checks for or installs updates on its own.
 
 No internet is needed for chess or wallpapers, and no engine file for chess.
+
+## Screenshots
+
+| | | |
+|---|---|---|
+| ![Home](docs/screenshots/home.png)<br>Home | ![Chess](docs/screenshots/chess.png)<br>Chess | ![Checkers](docs/screenshots/checkers.png)<br>Checkers |
+| ![Terminal](docs/screenshots/terminal.png)<br>Terminal | ![Calculator](docs/screenshots/calculator.png)<br>Calculator | ![Unit converter](docs/screenshots/unit-converter.png)<br>Unit converter |
+| ![Spin the wheel](docs/screenshots/spin-the-wheel.png)<br>Spin the wheel | ![Mafia](docs/screenshots/mafia.png)<br>Mafia (the Kindle is the narrator) | ![Hangman in Arabic](docs/screenshots/hangman-arabic.png)<br>Hangman in Arabic |
 
 ## What you need
 
