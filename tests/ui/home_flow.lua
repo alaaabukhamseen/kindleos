@@ -74,7 +74,7 @@ H.step(0.2, function()
 end)
 H.step(0.2, function()
     local home = H.find("kindleos_home")
-    H.check("the home screen has 7 tiles (with Terminal and Tools) and no Status tile", #home.tiles, 7)
+    H.check("the home screen has 8 tiles (with Terminal, Tools and Weather) and no Status tile", #home.tiles, 8)
     for _, t in ipairs(home.tiles) do H.check("no tile is called Status", t.label ~= "Status", true) end
 end)
 H.step(0.4, function()

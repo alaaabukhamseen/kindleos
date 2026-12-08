@@ -47,7 +47,7 @@ UIManager.setDirty = function(self, w, mode, ...)
 end
 H.step(0.5, function()
     H.dismiss_popups()
-    term = Terminal.open{ cwd = "/tmp" }
+    term = Terminal.open{ cwd = "/tmp", shell = "/bin/sh" }
 end)
 H.step(0.6, function()
     H.check("opening the terminal flashes the whole screen once", flashes, 1)
@@ -174,7 +174,7 @@ local function type_line(t, text) t:send(text .. "\r") end
 
 H.step(0.5, function()
     H.check("all tabs are gone after the last shell ended", #Manager.sessions, 0)
-    t2 = Terminal.open{ cwd = "/tmp" }
+    t2 = Terminal.open{ cwd = "/tmp", shell = "/bin/sh" }
 end)
 H.step(1.2, function()
     H.check("opening starts one tab", #Manager.sessions, 1)
@@ -189,7 +189,7 @@ H.step(0.4, function()
     H.check("hiding closes the screen", H.find("kindleos_terminal"), nil)
     H.check("but the shell is still there", #Manager.sessions, 1)
     H.check("and still running", s1.pty:alive(), true)
-    t2 = Terminal.open{ cwd = "/tmp" }
+    t2 = Terminal.open{ cwd = "/tmp", shell = "/bin/sh" }
 end)
 H.step(1.0, function()
     H.check("opening again shows the same tab (no new shell)", Manager.current() == s1 and #Manager.sessions == 1, true)
@@ -245,7 +245,7 @@ H.step(3.5, function()
     H.check("a command keeps running while the terminal is hidden", f ~= nil, true)
     if f then f:close(); os.remove("/tmp/kindleos_bg_ok") end
     H.check("its output was collected while hidden", s1.emu:text():find("bg-finished", 1, true) ~= nil, true)
-    t2 = Terminal.open{ cwd = "/tmp" }
+    t2 = Terminal.open{ cwd = "/tmp", shell = "/bin/sh" }
 end)
 H.step(0.8, function()
     H.check("it is on the screen when the terminal is opened again", t2.s.emu:text():find("bg-finished", 1, true) ~= nil, true)
@@ -264,7 +264,7 @@ H.step(0.5, function()
     local Refresh = require("kindleos.refresh")
     Refresh.set("terminal", "open", false)
     flashes = 0
-    t2 = Terminal.open{ cwd = "/tmp" }
+    t2 = Terminal.open{ cwd = "/tmp", shell = "/bin/sh" }
 end)
 H.step(0.8, function()
     H.check("no flash on open when it is switched off", flashes, 0)

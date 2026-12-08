@@ -5,6 +5,7 @@ Started 2026-12-02. Status: **built** / planned. Effort is a rough guess (S smal
 ## Built
 - Terminal (own VT100/xterm emulator, key row, copy, "Copy and send to website") - 0.6.4 to 0.6.6
 - Full repaint when a screen opens - 0.6.5
+- Weather tile with a 5-day forecast (website fetches it) - committed, not yet released
 
 - Tools tile: calculator, unit converter, days between dates, spin the wheel, screen refresh settings - 0.6.7
 - Terminal tabs that keep running when the terminal is hidden - 0.6.7

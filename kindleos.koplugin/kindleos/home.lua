@@ -100,8 +100,8 @@ function Home:init()
         tile(I.file, _("Notes"), function() require("kindleos.notes_ui").open() end),
         tile(I.terminal, _("Terminal"), function() self:openTerminal() end, nil, true),
         tile(I.cog, _("Connection"), function() require("kindleos.sync_ui").open() end),
-        -- the last tile is alone on its row: as wide as the two above it
-        tile(I.wrench, _("Tools"), function() require("kindleos.tools.menu").open() end, 2 * tw + gap, true),
+        tile(I.wrench, _("Tools"), function() require("kindleos.tools.menu").open() end, nil, true),
+        tile(I.cloud, _("Weather"), function() require("kindleos.weather_screen").open() end, nil, true),
     }
     local grid = VerticalGroup:new{
         align = "center",
@@ -111,7 +111,7 @@ function Home:init()
         VerticalSpan:new{ width = gap },
         HorizontalGroup:new{ self.tiles[5], HorizontalSpan:new{ width = gap }, self.tiles[6] },
         VerticalSpan:new{ width = gap },
-        self.tiles[7],
+        HorizontalGroup:new{ self.tiles[7], HorizontalSpan:new{ width = gap }, self.tiles[8] },
     }
     self.update_button = Button:new{
         text = string.format(_("KindleOS %s  -  Update"), require("kindleos.version")),

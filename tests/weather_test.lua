@@ -23,5 +23,35 @@ check("clear night", W.text({ temperature = 18, code = 0, is_day = false }), "18
 check("unknown code has words", W.describe(42, true), "weather unknown")
 check("not a table", W.clean("x"), nil)
 
+-- the forecast
+local f = W.clean({ temperature = 20, code = 1, daily = {
+    { date = "2026-12-08", code = 3, max = 29.4, min = 17.6, rain = 10.2 },
+    { date = "2026-12-09", code = 61, max = 27, min = 16 },
+    { date = "tomorrow", code = 1, max = 20, min = 10 },
+    { date = "2026-12-11", code = 150, max = 20, min = 10 },
+    { date = "2026-12-12", code = 1, max = 400, min = 10 },
+    { date = "2026-12-13", code = 1, max = "hot", min = 10 },
+    "junk",
+    { date = "2026-12-14", code = 2, max = 22, min = 11, rain = 500 },
+} })
+check("good days kept, bad days dropped", #f.daily, 3)
+check("max is rounded", f.daily[1].max, 29)
+check("min is rounded", f.daily[1].min, 18)
+check("rain is rounded", f.daily[1].rain, 10)
+check("rain is optional", f.daily[2].rain, nil)
+check("absurd rain percentage is ignored but the day stays", f.daily[3].rain, nil)
+check("no forecast means no daily field", W.clean({ temperature = 20, code = 1 }).daily, nil)
+check("a forecast that is not a list is ignored", W.clean({ temperature = 20, code = 1, daily = "x" }).daily, nil)
+check("current weather survives a bad forecast", W.clean({ temperature = 20, code = 1, daily = { { date = 5 } } }).temperature, 20)
+local many = {}
+for i = 1, 12 do many[i] = { date = string.format("2026-12-%02d", i), code = 1, max = 5, min = 1 } end
+check("at most 7 days", #W.clean({ temperature = 20, code = 1, daily = many }).daily, 7)
+check("day name", W.day_name("2026-12-08", "2026-12-01"), "Tuesday")
+check("today", W.day_name("2026-12-08", "2026-12-08"), "Today")
+check("leap day", W.day_name("2028-02-29", ""), "Tuesday")
+check("century", W.day_name("2000-01-01", ""), "Saturday")
+check("bad date has no name", W.day_name("2026-13-40", ""), "")
+check("junk has no name", W.day_name("x", ""), "")
+
 print(string.format("%d checks, %d failures", checks, failures))
 os.exit(failures == 0 and 0 or 1)
