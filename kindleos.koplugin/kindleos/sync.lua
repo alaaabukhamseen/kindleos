@@ -102,29 +102,86 @@ function Sync.file_has_sha256(path, expected)
     return true
 end
 
+--- Add the file `from` to the end of the file `to`. Returns true or false.
+local function append_file(to, from)
+    local src = io.open(from, "rb")
+    if not src then return false end
+    local dst = io.open(to, "ab")
+    if not dst then src:close(); return false end
+    local ok = true
+    while true do
+        local chunk = src:read(65536)
+        if not chunk then break end
+        if not dst:write(chunk) then ok = false; break end
+    end
+    src:close()
+    dst:close()
+    return ok
+end
+
+--- A big file is fetched in as many pieces as it takes: when the connection drops, the next try asks only for the
+--- rest (the website understands Range). The unfinished `.part` file is kept for the next sync if Wi-Fi stays bad.
 local function download(cfg, f, dest)
     local dir = dest:match("^(.*)/[^/]*$")
     util.makePath(dir)
+    local part, chunk = dest .. ".part", dest .. ".chunk"
+    os.remove(chunk)
+    local have = lfs.attributes(part, "size") or 0
+    if have >= f.size then os.remove(part); have = 0 end
     local usage = util.diskUsage(dir)
-    if usage.available and usage.available < f.size + 20 * 1024 * 1024 then return false, "not enough free space" end
-    local part = dest .. ".part"
-    local handle, err = io.open(part, "wb")
-    if not handle then return false, "cannot write here: " .. tostring(err) end
-    local code = request(cfg, "GET", U.file_url(cfg.server, f.shelf, f.name), { sink = ltn12.sink.file(handle), block = 30, total = 3600 })
-    pcall(handle.close, handle)
-    if code ~= 200 then
-        -- the website's own explanation was written into the temporary file: show it
-        local detail = ""
-        local pf = io.open(part, "rb")
-        if pf then
-            detail = (pf:read(160) or ""):gsub("%c+", " ")
-            pf:close()
+    if usage.available and usage.available < (f.size - have) + 20 * 1024 * 1024 then return false, "not enough free space" end
+    local tries, stalls = 0, 0
+    while have < f.size do
+        tries = tries + 1
+        if tries > 40 then return false, "download was incomplete (too many tries); it will continue next sync" end
+        local handle, err = io.open(chunk, "wb")
+        if not handle then return false, "cannot write here: " .. tostring(err) end
+        local opts = { sink = ltn12.sink.file(handle), block = 30, total = 3600 }
+        if have > 0 then opts.headers = { Range = "bytes=" .. have .. "-" } end
+        local code = request(cfg, "GET", U.file_url(cfg.server, f.shelf, f.name), opts)
+        pcall(handle.close, handle)
+        local got = lfs.attributes(chunk, "size") or 0
+        if (code == 200 and have == 0) or code == 206 then
+            if have == 0 then
+                os.remove(part)
+                if got > 0 and not os.rename(chunk, part) then os.remove(chunk); return false, "could not save the download" end
+            elseif not append_file(part, chunk) then
+                os.remove(chunk)
+                return false, "could not save the download"
+            end
+            os.remove(chunk)
+            local now = lfs.attributes(part, "size") or 0
+            stalls = now > have and 0 or stalls + 1
+            have = now
+            if stalls >= 3 then return false, "download was incomplete (the connection keeps dropping); it will continue next sync" end
+        elseif code == 200 or code == 416 then
+            -- the website sent the whole file again (ignored the range), or our unfinished part does not fit: start over
+            os.remove(chunk); os.remove(part); have = 0
+            stalls = stalls + 1
+            if stalls >= 3 then return false, "download was incomplete" end
+        elseif type(code) == "number" then
+            -- the website's own explanation was written into the temporary file: show it
+            local detail = ""
+            local pf = io.open(chunk, "rb")
+            if pf then detail = (pf:read(160) or ""):gsub("%c+", " "); pf:close() end
+            os.remove(chunk)
+            return false, "the website answered " .. code .. (detail ~= "" and (": " .. detail) or "")
+        else
+            -- a dropped connection: keep what arrived and ask for the rest
+            if got > 0 then
+                if have == 0 then os.remove(part) end
+                if append_file(part, chunk) then
+                    stalls = 0
+                    have = lfs.attributes(part, "size") or have
+                end
+            else
+                stalls = stalls + 1
+            end
+            os.remove(chunk)
+            if stalls >= 3 then return false, "download was incomplete (" .. tostring(code) .. "); it will continue next sync" end
         end
-        os.remove(part)
-        local what = type(code) == "number" and ("the website answered " .. code) or tostring(code)
-        return false, what .. (detail ~= "" and (": " .. detail) or "")
     end
-    if lfs.attributes(part, "size") ~= f.size then
+    if have ~= f.size then
         os.remove(part)
         return false, "download was incomplete"
     end
@@ -146,6 +203,8 @@ local function download(cfg, f, dest)
     end
     return true
 end
+
+Sync.download = download -- for the tests
 
 -- ---------------------------------------------------------------------------------------------
 -- settings and sleep screen
