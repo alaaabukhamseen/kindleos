@@ -17,7 +17,7 @@ local UIManager = require("ui/uimanager")
 local Screen = Device.screen
 
 local RB = InputContainer:extend{
-    label = "", size = 30, width = 0, height = 0, on_press = nil, repeatable = false, dark = false,
+    label = "", ghost = false, sub = nil, size = 30, width = 0, height = 0, on_press = nil, repeatable = false, dark = false,
 }
 RB.REPEAT_EVERY, RB.REPEAT_MAX = 0.25, 40
 
@@ -25,10 +25,15 @@ function RB:init()
     self.dimen = Geom:new{ w = self.width, h = self.height }
     local fg = self.dark and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK
     local text = TextWidget:new{ text = self.label, face = Font:getFace("cfont", self.size), bold = true, fgcolor = fg, max_width = self.width - 12 }
+    local content = text
+    if self.sub then -- a smaller second line under the label
+        local sub = TextWidget:new{ text = self.sub, face = Font:getFace("cfont", math.max(16, self.size - 8)), fgcolor = fg, max_width = self.width - 12 }
+        content = require("ui/widget/verticalgroup"):new{ align = "center", text, sub }
+    end
     self.frame = FrameContainer:new{
-        bordersize = Size.border.thick, radius = Screen:scaleBySize(16), padding = 0, margin = 0,
+        bordersize = self.ghost and 0 or Size.border.thick, radius = Screen:scaleBySize(16), padding = 0, margin = 0,
         background = self.dark and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE,
-        CenterContainer:new{ dimen = Geom:new{ w = self.width - 2 * Size.border.thick, h = self.height - 2 * Size.border.thick }, text },
+        CenterContainer:new{ dimen = Geom:new{ w = self.width - 2 * Size.border.thick, h = self.height - 2 * Size.border.thick }, content },
     }
     self[1] = self.frame
     self.ges_events = {
@@ -83,7 +88,7 @@ function RB.row(specs, total_w, height, gap)
     local group, buttons = HorizontalGroup:new{}, {}
     for i, s in ipairs(specs) do
         local w = math.floor(usable * (s.weight or 1) / weight_sum)
-        local b = RB:new{ label = s.label, size = s.size or 30, width = w, height = height, on_press = s.on_press, repeatable = s.repeatable, dark = s.dark }
+        local b = RB:new{ ghost = s.ghost, label = s.label, sub = s.sub, size = s.size or 30, width = w, height = height, on_press = s.on_press, repeatable = s.repeatable, dark = s.dark }
         group[#group + 1] = b
         buttons[#buttons + 1] = b
         if i < #specs then group[#group + 1] = HorizontalSpan:new{ width = gap } end

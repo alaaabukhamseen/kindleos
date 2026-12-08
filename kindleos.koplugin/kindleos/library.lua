@@ -47,6 +47,34 @@ function Library.shelves()
     return out
 end
 
+--- What the website's Library tab shows: { {t = title, a = author, p = percent read, f = format, s = MB, m = true for manga}... },
+--- at most `cap` items. Title and author come from the book's own saved info when KOReader has read it, else the file name.
+function Library.report(cap)
+    cap = cap or 300
+    local out = {}
+    for __, shelf in ipairs(Library.shelves()) do
+        for __, f in ipairs(shelf.files) do
+            if #out >= cap then return out end
+            local item = { t = f.title, f = (f.name:match("%.([^.]+)$") or ""):lower(), s = math.floor(f.size / 104857.6 + 0.5) / 10, m = shelf.id == "manga" or nil }
+            pcall(function()
+                local DocSettings = require("docsettings")
+                if DocSettings:hasSidecarFile(f.path) then
+                    local ds = DocSettings:open(f.path)
+                    local pct = ds:readSetting("percent_finished")
+                    if type(pct) == "number" then item.p = math.floor(math.max(0, math.min(1, pct)) * 100 + 0.5) end
+                    local props = ds:readSetting("doc_props")
+                    if type(props) == "table" then
+                        if type(props.title) == "string" and props.title:match("%S") then item.t = props.title end
+                        if type(props.authors) == "string" and props.authors:match("%S") then item.a = (props.authors:gsub("\n", ", ")) end
+                    end
+                end
+            end)
+            out[#out + 1] = item
+        end
+    end
+    return out
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- opening things
 -- ---------------------------------------------------------------------------------------------

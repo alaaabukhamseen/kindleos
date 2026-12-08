@@ -182,6 +182,7 @@ local function send_report(cfg, r)
         applied = r.applied,
         restart_needed = r.restart_needed,
     }
+    pcall(function() body.library = require("kindleos.library").report(300) end)
     pcall(function() body.wordpacks = require("kindleos.wordpacks").revision() end)
     pcall(function() body.koreader = require("version"):getShortVersion() end)
     local battery = require("kindleos.power").read()

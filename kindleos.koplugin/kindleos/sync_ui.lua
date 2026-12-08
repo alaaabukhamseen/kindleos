@@ -5,6 +5,7 @@ local InfoMessage = require("ui/widget/infomessage")
 local JSON = require("json")
 local InputDialog = require("ui/widget/inputdialog")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
+local Background = require("kindleos.background")
 local Pair = require("kindleos.pair")
 local Net = require("kindleos.net")
 local NetworkMgr = require("ui/network/manager")
@@ -233,6 +234,11 @@ function UI.open()
             { { text = _("Sync now"), callback = function() UIManager:close(dialog); UI.sync_now() end } },
             { { text = _("Pair with a website (no password)"), callback = function() UIManager:close(dialog); UI.pair() end } },
             { { text = _("Change website or password"), callback = function() UIManager:close(dialog); UI.setup() end } },
+            { { text = _("Automatic sync: ") .. _(Background.label()), callback = function()
+                UIManager:close(dialog)
+                Background.set_hours(Background.next_choice())
+                UI.open()
+            end } },
             { { text = _("What happened last time"), callback = function()
                 UIManager:close(dialog)
                 local c = Sync.config()

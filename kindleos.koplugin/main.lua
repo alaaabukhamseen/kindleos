@@ -21,6 +21,7 @@ local opened_this_session = false
 
 function KindleOS:init()
     self.ui.menu:registerToMainMenu(self)
+    pcall(function() require("kindleos.background").start() end)
     -- only in the file browser, never while a book is open
     if self.ui.document then return end
     -- a book opened from the Continue reading row was just closed: back to KindleOS, not the file browser
@@ -52,6 +53,11 @@ function KindleOS:init()
         opened_this_session = true
         UIManager:nextTick(function() self:openHome() end)
     end
+end
+
+--- The Kindle woke up from sleep: sync in the background if it is due.
+function KindleOS:onResume()
+    pcall(function() require("kindleos.background").on_resume() end)
 end
 
 --- A book finished opening: clear the ghost of the screen before it.
