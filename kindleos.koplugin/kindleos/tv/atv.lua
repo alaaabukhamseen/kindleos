@@ -18,8 +18,19 @@ Atv.KEY = {
     HOME = 3, BACK = 4, UP = 19, DOWN = 20, LEFT = 21, RIGHT = 22, OK = 23,
     VOLUME_UP = 24, VOLUME_DOWN = 25, POWER = 26, MENU = 82, PLAY_PAUSE = 85, STOP = 86, NEXT = 87, PREVIOUS = 88,
     REWIND = 89, FAST_FORWARD = 90, MUTE = 164, INFO = 165, CHANNEL_UP = 166, CHANNEL_DOWN = 167, GUIDE = 172,
-    SETTINGS = 176, TV_INPUT = 178,
+    SETTINGS = 176, TV_INPUT = 178, ENTER = 66, DELETE = 67, SPACE = 62,
 }
+--- The Android key for one typed character (letters, digits, space and a few marks), or nil when the TV has no key for it.
+local PUNCT = { ["."] = 56, [","] = 55, ["-"] = 69, ["@"] = 77, ["/"] = 76, ["'"] = 75, [";"] = 74, ["="] = 70, ["+"] = 81, ["*"] = 17 }
+function Atv.char_key(ch)
+    if ch == " " then return 62 end
+    local b = ch:lower():byte()
+    if #ch ~= 1 or not b then return nil end
+    if b >= 97 and b <= 122 then return 29 + (b - 97) end -- a..z
+    if b >= 48 and b <= 57 then return 7 + (b - 48) end -- 0..9
+    return PUNCT[ch]
+end
+
 Atv.DIRECTION_SHORT = 3 -- a normal press
 
 -- features this client uses (bits of the "code1" number in the configuration messages): ping, key, power, volume, app link
@@ -337,6 +348,23 @@ function Remote:send_key(code, direction)
     local ok, err = self.conn:write(Atv.key_message(code, direction))
     if not ok then return nil, err end
     return true
+end
+
+--- Type text on the TV by pressing the keys one after another (a search box on the TV must be selected).
+--- Returns the number sent and the number of characters skipped (letters the TV has no key for, like Arabic), or nil and a reason.
+function Remote:send_text(text)
+    local sent, skipped = 0, 0
+    for ch in tostring(text):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        local code = Atv.char_key(ch)
+        if code then
+            local ok, err = self:send_key(code)
+            if not ok then return nil, err end
+            sent = sent + 1
+        else
+            skipped = skipped + 1
+        end
+    end
+    return sent, skipped
 end
 
 function Remote:alive() return self.conn.open end

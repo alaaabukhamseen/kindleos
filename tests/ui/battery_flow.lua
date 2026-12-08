@@ -1,0 +1,31 @@
+-- Runs inside headless KOReader. Battery saver: profiles set the KOReader options, "Normal" puts the old values back.
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
+local B = require("kindleos.battery")
+local S = G_reader_settings
+
+H.step(0.3, function()
+    H.dismiss_popups()
+    S:saveSetting("auto_suspend_timeout_seconds", 1800) -- the user's own value
+    S:delSetting("autoshutdown_timeout_seconds")
+    H.check("starts as normal", B.mode(), "normal")
+    H.check("saver works", B.set("saver"), true)
+    H.check("sleep after 2 minutes", S:readSetting("auto_suspend_timeout_seconds"), 120)
+    H.check("power off after a day", S:readSetting("autoshutdown_timeout_seconds"), 86400)
+    H.check("Wi-Fi turns itself off", S:isTrue("auto_disable_wifi"), true)
+    H.check("mode is remembered", B.mode(), "saver")
+    H.check("maximum works", B.set("max"), true)
+    H.check("sleep after 1 minute", S:readSetting("auto_suspend_timeout_seconds"), 60)
+    H.check("no auto sync", S:readSetting("kindleos_auto_sync"), false)
+    H.check("normal restores", B.set("normal"), true)
+    H.check("the user's own sleep value is back", S:readSetting("auto_suspend_timeout_seconds"), 1800)
+    H.check("a value that did not exist is gone again", S:readSetting("autoshutdown_timeout_seconds"), nil)
+    H.check("no leftovers", S:readSetting("kindleos_battery_backup"), nil)
+    H.check("mode normal", B.mode(), "normal")
+    H.check("an unknown mode is refused", B.set("turbo"), nil)
+    -- the screen opens
+    local d = require("kindleos.battery_ui").open()
+    H.check("the dialog opens", d ~= nil, true)
+    H.shot("battery_saver")
+    require("ui/uimanager"):close(d)
+end)
+H.run()
