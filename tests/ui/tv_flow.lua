@@ -6,51 +6,7 @@ local Atv = require("kindleos.tv.atv")
 local dir = os.getenv("KINDLEOS_TV_DIR")
 if os.getenv("KINDLEOS_TV_SKIP") == "1" then
     H.step(0.2, function() H.log("skipped: needs openssl and python3 with the cryptography package") end)
-    -- the screen itself, with the same pretend TV (this Kindle is already paired with it)
-local Config = require("kindleos.tv.config")
-local UIManager = require("ui/uimanager")
-local screen
-H.step(0.4, function()
-    H.check("the clean address rule accepts a home address", Config.clean_host(" 192.168.1.50 "), "192.168.1.50")
-    H.check("and rejects an outside one", Config.clean_host("8.8.8.8"), nil)
-    local function copy(from, to) local i = io.open(from, "rb"); local d = i:read("*a"); i:close(); local o = io.open(to, "wb"); o:write(d); o:close() end
-    copy(cert, Config.cert_path()); copy(key, Config.key_path())
-    H.check("the certificate is found", Config.have_certificate(), true)
-    Config.forget()
-    local RS = require("kindleos.tv.remote_screen")
-    screen = RS.open()
-    screen.opts = opts
-    H.check("not set up: only Set up TV and Close", Config.paired(), false)
-    Config.save("127.0.0.1", true)
-    screen:build()
-    UIManager:setDirty(screen, "ui")
-end)
-H.step(0.4, function()
-    H.dismiss_popups()
-    H.shot("tv_remote")
-    screen:press(Atv.KEY.DOWN)
-    H.check("the screen is connected", screen.remote ~= nil and screen.remote:alive(), true)
-end)
-H.step(1.6, function()
-    H.check("the TV got DOWN from the screen", has("KEY 20 3"), true)
-    H.check("the screen answers pings by itself", has("PONG"), true)
-    local sent, skipped = screen.remote:send_text("Hi 5ب")
-    H.check("typing sends the letters and skips what has no key", sent == 4 and skipped == 1, true)
-    H.check("enter and delete exist", screen.remote:send_key(Atv.KEY.ENTER) and screen.remote:send_key(Atv.KEY.DELETE), true)
-    H.shot("tv_remote_paired")
-end)
-H.step(0.8, function()
-    H.check("the TV got H", has("KEY 36 3"), true)
-    H.check("and i", has("KEY 37 3"), true)
-    H.check("and space", has("KEY 62 3"), true)
-    H.check("and 5", has("KEY 12 3"), true)
-    H.check("and enter", has("KEY 66 3"), true)
-    H.check("and delete", has("KEY 67 3"), true)
-    screen:onClose()
-    H.check("closing leaves the TV", screen.remote, nil)
-    Config.forget()
-end)
-H.run()
+    H.run()
     return
 end
 local pair_port, api_port = tonumber(os.getenv("KINDLEOS_TV_PAIR_PORT")), tonumber(os.getenv("KINDLEOS_TV_API_PORT"))
@@ -129,7 +85,7 @@ end)
 -- the screen itself, with the same pretend TV (this Kindle is already paired with it)
 local Config = require("kindleos.tv.config")
 local UIManager = require("ui/uimanager")
-local screen
+local screen, before_up, held_up, held_n, kb
 H.step(0.4, function()
     H.check("the clean address rule accepts a home address", Config.clean_host(" 192.168.1.50 "), "192.168.1.50")
     H.check("and rejects an outside one", Config.clean_host("8.8.8.8"), nil)
@@ -154,6 +110,41 @@ end)
 H.step(1.6, function()
     H.check("the TV got DOWN from the screen", has("KEY 20 3"), true)
     H.check("the screen answers pings by itself", has("PONG"), true)
+    -- hold to repeat: a held arrow keeps sending, and stops when released
+    local up
+    for __, b in ipairs(screen.buttons) do if b.label == "▲" then up = b end end
+    H.check("the up arrow is a repeating button", up and up.repeatable, true)
+    local function count(code) local n = 0; for _ in log_text():gmatch("KEY " .. code .. " 3") do n = n + 1 end; return n end
+    before_up = count(19)
+    up:onHold()
+end)
+H.step(1.0, function()
+    local up
+    for __, b in ipairs(screen.buttons) do if b.label == "▲" then up = b end end
+    up:onHoldRelease()
+    held_up = count_after or nil
+    local n = 0; for _ in log_text():gmatch("KEY 19 3") do n = n + 1 end
+    H.check("holding sent it several times", n - before_up >= 3, true)
+    held_n = n
+end)
+H.step(0.8, function()
+    local n = 0; for _ in log_text():gmatch("KEY 19 3") do n = n + 1 end
+    H.check("and it stopped after release", n, held_n)
+    -- the live keyboard sends each key at once
+    local KB = require("kindleos.tv.keyboard_screen").open(screen)
+    kb = KB
+    KB:type("q"); KB:type(" "); KB:delete(); KB:enter()
+end)
+H.step(0.6, function()
+    H.check("keyboard q", has("KEY 45 3"), true)
+    H.check("keyboard space", has("KEY 62 3"), true)
+    H.check("keyboard delete", has("KEY 67 3"), true)
+    H.check("keyboard enter", has("KEY 66 3"), true)
+    H.check("the echo cleared after enter", kb.typed, "")
+    H.dismiss_popups()
+    H.shot("tv_keyboard")
+    kb:onClose()
+    screen:onClose()
     screen:onClose()
     H.check("closing leaves the TV", screen.remote, nil)
     Config.forget()

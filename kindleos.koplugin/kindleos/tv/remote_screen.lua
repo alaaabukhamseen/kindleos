@@ -2,7 +2,7 @@
 -- the 6-character code the TV shows. After that the screen opens straight to the buttons.
 local Atv = require("kindleos.tv.atv")
 local Blitbuffer = require("ffi/blitbuffer")
-local ButtonTable = require("ui/widget/buttontable")
+local RB = require("kindleos.tv.button")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Config = require("kindleos.tv.config")
 local Device = require("device")
@@ -57,80 +57,54 @@ end
 
 function RemoteScreen:build()
     local paired = Config.paired()
-    local nrows = paired and 9 or 2
-    -- rows share the space left under the title and the status line, so every button is on the screen
-    local status_h = math.floor(self.sh * 0.07)
-    local avail = self.sh - self.titlebar:getHeight() - status_h
+    local pad, gap = Screen:scaleBySize(16), Screen:scaleBySize(10)
+    local inner = self.sw - 2 * pad
+    local group = VerticalGroup:new{ align = "left", self.titlebar }
+    self.buttons = {}
+    local nrows = paired and 8 or 2
+    local status_h = math.floor(self.sh * 0.06)
+    local avail = self.sh - self.titlebar:getHeight() - status_h - (nrows + 1) * gap
     local kh = math.max(Screen:scaleBySize(48), math.min(math.floor(self.sh * 0.085), math.floor(avail / nrows)))
-    local function key(label, code, size)
-        return { text = label, height = kh, font_size = size or 30, callback = function() self:press(code) end }
-    end
-    local blank = { text = " ", height = kh, enabled = false }
-    local rows
-    if paired then
-        rows = {
-            { key(_("Power"), K.POWER), key(_("Input"), K.TV_INPUT), key(_("Mute"), K.MUTE) },
-            { key(_("Vol +"), K.VOLUME_UP), key("▲", K.UP, 36), key(_("Ch +"), K.CHANNEL_UP) },
-            { key("◀", K.LEFT, 36), key(_("OK"), K.OK, 34), key("▶", K.RIGHT, 36) },
-            { key(_("Vol -"), K.VOLUME_DOWN), key("▼", K.DOWN, 36), key(_("Ch -"), K.CHANNEL_DOWN) },
-            { key(_("Back"), K.BACK), key(_("Home"), K.HOME), key(_("Menu"), K.MENU) },
-            { key("⏪", K.REWIND, 34), key("⏯", K.PLAY_PAUSE, 34), key("⏩", K.FAST_FORWARD, 34) },
-            { key(_("Settings"), K.SETTINGS, 26), { text = _("Type text…"), height = kh, font_size = 26, callback = function() self:type_text() end }, key(_("Info"), K.INFO, 26) },
-        }
-    else
-        rows = { { { text = _("Set up TV"), height = kh, font_size = 32, callback = function() self:setup() end } } }
-    end
-    rows[#rows + 1] = {
-        { text = _("Change TV"), height = kh, font_size = 26, callback = function() self:setup() end },
-        { text = _("Close"), height = kh, font_size = 26, callback = function() self:onClose() end },
-    }
-    self.buttons = ButtonTable:new{ width = self.sw, show_parent = self, zero_sep = false, buttons = rows }
     local message = self.status ~= "" and self.status
         or paired and string.format(_("TV: %s"), Config.host())
         or _("No TV set up yet.\n\nTurn the TV on, put it on the same Wi-Fi as this Kindle, then tap Set up TV.")
-    local body_h = self.sh - self.titlebar:getHeight() - self.buttons:getSize().h
-    local body = CenterContainer:new{
-        dimen = Geom:new{ w = self.sw, h = math.max(0, body_h) },
-        TextBoxWidget:new{ width = self.sw - 2 * Screen:scaleBySize(20), alignment = "center", face = Font:getFace("cfont", paired and 22 or 26), text = message },
+    local function add_row(specs)
+        group[#group + 1] = VerticalSpan:new{ width = gap }
+        local row, btns = RB.row(specs, inner, kh, gap)
+        for __, b in ipairs(btns) do self.buttons[#self.buttons + 1] = b end
+        group[#group + 1] = CenterContainer:new{ dimen = Geom:new{ w = self.sw, h = kh }, row }
+    end
+    local function key(label, code, size, hold, dark)
+        return { label = label, size = size or 30, repeatable = hold, dark = dark, on_press = function(quiet) self:press(code, quiet) end }
+    end
+    if paired then
+        group[#group + 1] = CenterContainer:new{ dimen = Geom:new{ w = self.sw, h = status_h },
+            TextBoxWidget:new{ width = inner, alignment = "center", face = Font:getFace("cfont", 22), text = message } }
+        add_row{ key(_("Power"), K.POWER), key(_("Input"), K.TV_INPUT), key(_("Mute"), K.MUTE) }
+        add_row{ key(_("Vol +"), K.VOLUME_UP, 30, true), key("▲", K.UP, 40, true), key(_("Ch +"), K.CHANNEL_UP, 30, true) }
+        add_row{ key("◀", K.LEFT, 40, true), key(_("OK"), K.OK, 38, false, true), key("▶", K.RIGHT, 40, true) }
+        add_row{ key(_("Vol -"), K.VOLUME_DOWN, 30, true), key("▼", K.DOWN, 40, true), key(_("Ch -"), K.CHANNEL_DOWN, 30, true) }
+        add_row{ key(_("Back"), K.BACK), key(_("Home"), K.HOME), key(_("Menu"), K.MENU) }
+        add_row{ key("⏪", K.REWIND, 36, true), key("⏯", K.PLAY_PAUSE, 36), key("⏩", K.FAST_FORWARD, 36, true) }
+        add_row{ key(_("Settings"), K.SETTINGS, 26), { label = _("Keyboard"), size = 28, on_press = function() self:open_keyboard() end }, key(_("Info"), K.INFO, 26) }
+    else
+        group[#group + 1] = CenterContainer:new{ dimen = Geom:new{ w = self.sw, h = math.floor(self.sh * 0.35) },
+            TextBoxWidget:new{ width = inner, alignment = "center", face = Font:getFace("cfont", 26), text = message } }
+        add_row{ { label = _("Set up TV"), size = 34, dark = true, on_press = function() self:setup() end } }
+    end
+    add_row{
+        { label = _("Change TV"), size = 26, on_press = function() self:setup() end },
+        { label = _("Close"), size = 26, on_press = function() self:onClose() end },
     }
     self[1] = FrameContainer:new{
-        background = Blitbuffer.COLOR_WHITE, bordersize = 0, padding = 0, margin = 0, width = self.sw, height = self.sh,
-        VerticalGroup:new{ align = "left", self.titlebar, body, self.buttons },
+        background = Blitbuffer.COLOR_WHITE, bordersize = 0, padding = 0, margin = 0, width = self.sw, height = self.sh, group,
     }
 end
 
---- Type on the TV: write the text here, it is sent as key presses (select the TV's search box first).
-function RemoteScreen:type_text()
-    local dialog
-    local function send(text, enter)
-        local ok, err = self:connect()
-        local sent, skipped
-        if ok then
-            sent, skipped = self.remote:send_text(text)
-            if sent and enter then ok, err = self.remote:send_key(K.ENTER) end
-            if not sent then ok, err = nil, skipped end
-        end
-        if not ok then
-            if self.remote then self.remote:close(); self.remote = nil end
-            self:set_status(tostring(err or _("Could not reach the TV.")))
-            return
-        end
-        local note = string.format(_("Typed %d characters."), sent)
-        if skipped and skipped > 0 then note = note .. " " .. string.format(_("%d skipped (the TV has no key for them, like Arabic letters)."), skipped) end
-        self:set_status(note)
-    end
-    dialog = InputDialog:new{
-        title = _("Type on the TV (select its search box first)"),
-        input = "", input_hint = _("letters, numbers, space"),
-        buttons = {
-            { { text = _("Close"), callback = function() UIManager:close(dialog) end },
-              { text = _("Delete key"), callback = function() self:press(K.DELETE) end } },
-            { { text = _("Send"), callback = function() send(dialog:getInputText(), false); dialog:setInputText("") end },
-              { text = _("Send + Enter"), is_enter_default = true, callback = function() send(dialog:getInputText(), true); UIManager:close(dialog) end } },
-        },
-    }
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
+function RemoteScreen:open_keyboard()
+    local ok, err = self:connect()
+    if not ok then self:set_status(tostring(err or _("Could not reach the TV."))); return end
+    require("kindleos.tv.keyboard_screen").open(self)
 end
 
 -- ---- buttons ----
@@ -148,15 +122,22 @@ function RemoteScreen:connect()
     return true
 end
 
-function RemoteScreen:press(code)
+--- Send one key without touching the screen. Returns true, or nil and a message (and drops a dead connection).
+function RemoteScreen:press_quiet(code)
     local ok, err = self:connect()
     if ok then ok, err = self.remote:send_key(code) end
     if not ok then
         if self.remote then self.remote:close(); self.remote = nil end
-        self:set_status(tostring(err or _("Could not reach the TV.")))
-        return
+        return nil, err
     end
-    self:set_status(string.format(_("TV: %s"), Config.host()))
+    return true
+end
+
+--- A button press. While a button is held (quiet) nothing is redrawn, so the repeats stay fast.
+function RemoteScreen:press(code, quiet)
+    local ok, err = self:press_quiet(code)
+    if not ok then self:set_status(tostring(err or _("Could not reach the TV."))); return end
+    if self.status ~= "" and not quiet then self:set_status("") end
 end
 
 -- The TV pings now and then and drops us if nobody answers, so look for messages about once a second while open.
