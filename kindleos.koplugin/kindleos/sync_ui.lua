@@ -86,6 +86,17 @@ function UI.run(opts)
     end
 
     if opts.after then pcall(opts.after, result) end
+    -- The website no longer accepts what this Kindle saved (for example it was switched to the no-password mode):
+    -- if it can pair, show the code right away instead of just saying "wrong password".
+    if result.refused and not opts.silent and not opts.no_repair then
+        local server = Sync.config().server
+        local session = server and Pair.start(server)
+        if session then
+            UI.pair_with(server, { after = opts.after_repair }, session)
+            UIManager:show(InfoMessage:new{ text = _("This website now works without a password. Type the code shown here on the website's Kindle tab to link this Kindle again."), timeout = 6 })
+            return result
+        end
+    end
     local needs_attention = result.error or #result.failed > 0 or #result.restart_needed > 0
     if opts.silent and not needs_attention then
         if #result.downloaded > 0 then
@@ -190,9 +201,12 @@ function UI.pair(opts)
     dialog:onShowKeyboard()
 end
 
-function UI.pair_with(server, opts)
-    local session, err = Pair.start(server)
+function UI.pair_with(server, opts, existing)
+    opts = opts or {}
+    local session, err = existing, nil
+    if not session then session, err = Pair.start(server) end
     if not session then return UIManager:show(InfoMessage:new{ text = err, timeout = 8 }) end
+    UI._pair_session = session
     local dialog, finished
     local started = os.time()
     local function stop()

@@ -274,6 +274,7 @@ function Sync.run(progress)
     local code, _, chunks = request(cfg, "GET", cfg.server .. "/api/sync/manifest", { block = 20, total = 60 })
     if code ~= 200 then
         r.error = describe(code)
+        r.refused = (code == 401 or code == 403) or nil -- the saved password/key is no longer accepted
         return r
     end
     local decoded_ok, manifest = pcall(JSON.decode, table.concat(chunks))
