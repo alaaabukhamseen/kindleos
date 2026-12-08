@@ -84,9 +84,9 @@ function Home:init()
         height = Screen:scaleBySize(96),
         callback = function() self:openContinue() end,
     }
-    -- 2 x 3 grid of big tiles
+    -- 3 x 3 grid of big tiles
     local gap = Screen:scaleBySize(14)
-    local tw = math.floor((sw - 2 * pad - gap) / 2)
+    local tw = math.floor((sw - 2 * pad - 2 * gap) / 3)
     local th = Screen:scaleBySize(84)
     -- the tiles that open a plain screen flash the whole screen after it opens, when "Other screens" says so
     -- (Games does its own full repaint; Terminal, My library and Tools flash according to their own screen)
@@ -102,16 +102,15 @@ function Home:init()
         tile(I.cog, _("Connection"), function() require("kindleos.sync_ui").open() end),
         tile(I.wrench, _("Tools"), function() require("kindleos.tools.menu").open() end, nil, true),
         tile(I.cloud, _("Weather"), function() require("kindleos.weather_screen").open() end, nil, true),
+        tile(I.tv, _("TV remote"), function() require("kindleos.tv.remote_screen").open() end, nil, true),
     }
     local grid = VerticalGroup:new{
         align = "center",
-        HorizontalGroup:new{ self.tiles[1], HorizontalSpan:new{ width = gap }, self.tiles[2] },
+        HorizontalGroup:new{ self.tiles[1], HorizontalSpan:new{ width = gap }, self.tiles[2], HorizontalSpan:new{ width = gap }, self.tiles[3] },
         VerticalSpan:new{ width = gap },
-        HorizontalGroup:new{ self.tiles[3], HorizontalSpan:new{ width = gap }, self.tiles[4] },
+        HorizontalGroup:new{ self.tiles[4], HorizontalSpan:new{ width = gap }, self.tiles[5], HorizontalSpan:new{ width = gap }, self.tiles[6] },
         VerticalSpan:new{ width = gap },
-        HorizontalGroup:new{ self.tiles[5], HorizontalSpan:new{ width = gap }, self.tiles[6] },
-        VerticalSpan:new{ width = gap },
-        HorizontalGroup:new{ self.tiles[7], HorizontalSpan:new{ width = gap }, self.tiles[8] },
+        HorizontalGroup:new{ self.tiles[7], HorizontalSpan:new{ width = gap }, self.tiles[8], HorizontalSpan:new{ width = gap }, self.tiles[9] },
     }
     self.update_button = Button:new{
         text = string.format(_("KindleOS %s  -  Update"), require("kindleos.version")),

@@ -23,7 +23,7 @@ local UIKit = {}
 UIKit.icons = {
     book = "\u{f02d}", image = "\u{f03e}", sync = "\u{f021}", gamepad = "\u{f11b}", cog = "\u{f013}",
     download = "\u{f019}", cloud = "\u{f0c2}", home = "\u{f015}", list = "\u{f03a}", folder = "\u{f07b}",
-    check = "\u{f00c}", clock = "\u{f017}", file = "\u{f15b}", moon = "\u{f186}", wifi = "\u{f1eb}", puzzle = "\u{f12e}", star = "\u{f005}", terminal = "\u{f120}", wrench = "\u{f0ad}",
+    check = "\u{f00c}", clock = "\u{f017}", file = "\u{f15b}", moon = "\u{f186}", wifi = "\u{f1eb}", puzzle = "\u{f12e}", star = "\u{f005}", terminal = "\u{f120}", wrench = "\u{f0ad}", tv = "\u{f26c}",
 }
 
 --- A big tappable tile: an icon above a label, with a rounded border. opts: icon, label, width, height, callback.

@@ -17,6 +17,7 @@ Refresh.SCREENS = {
     { id = "dates", name = _("Days between dates"), every = 0 },
     { id = "wheel", name = _("Spin the wheel"), every = 0 },
     { id = "weather", name = _("Weather"), every = 0 },
+    { id = "tv", name = _("TV remote"), every = 0 },
     { id = "other", name = _("Other screens (Notes, Wallpapers, Connection)"), every = 0, no_every = true },
 }
 --- The choices for "flash after N updates".

@@ -9,6 +9,7 @@
 #   3. copies launcher/KindleOS.sh -> /mnt/us/documents/KindleOS.sh   (the "KindleOS" book)
 #   4. puts your secret update key on the Kindle (made on this computer; see tools/sign_update.py). The Kindle
 #      only installs KindleOS updates that are signed with it. An existing key on the Kindle is never replaced.
+#      Also makes a certificate for the TV remote (needs openssl here) and copies it the same way.
 # It only adds files. It does not delete or change any of your books, KOReader, or Kindle system files.
 # One exception, and only if you say yes: if an older install called "Alaa OS" is found, it can move its saved
 # data to the new KindleOS names and remove the old plugin and the old "Alaa OS" book (see step 5).
@@ -61,6 +62,29 @@ if $SSH "$HOST" "test -e '$KEY_REMOTE'"; then
 else
     $SSH "$HOST" "mkdir -p '$KOREADER_DIR/settings' && umask 077 && cat > '$KEY_REMOTE'" < "$KEY_FILE"
     echo "Update key copied to the Kindle. Your copy is at $KEY_FILE - keep a backup."
+fi
+
+# the TV remote needs a certificate to introduce this Kindle to your TV. It is made here (the Kindle has no openssl)
+# and an existing one on the Kindle is never replaced.
+echo "== 4b/5 the TV remote certificate"
+TV_CERT_REMOTE="$KOREADER_DIR/settings/kindleos_tv_cert.pem"
+TV_KEY_REMOTE="$KOREADER_DIR/settings/kindleos_tv_key.pem"
+if $SSH "$HOST" "test -e '$TV_CERT_REMOTE' && test -e '$TV_KEY_REMOTE'"; then
+    echo "The Kindle already has a TV certificate."
+elif ! command -v openssl >/dev/null 2>&1; then
+    echo "openssl is not on this computer, so the TV remote was skipped. Install openssl and run this installer again to get it."
+else
+    TV_DIR="$(dirname "$KEY_FILE")"
+    TV_CERT="$TV_DIR/tv-client.pem"; TV_KEY="$TV_DIR/tv-client.key"
+    if [ ! -s "$TV_CERT" ] || [ ! -s "$TV_KEY" ]; then
+        (umask 077 && openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TV_KEY" -out "$TV_CERT" -days 36500 -subj "/CN=KindleOS" >/dev/null 2>&1) \
+            || { echo "Could not make the TV certificate; the TV remote was skipped."; TV_CERT=""; }
+    fi
+    if [ -n "$TV_CERT" ]; then
+        $SSH "$HOST" "mkdir -p '$KOREADER_DIR/settings' && umask 077 && cat > '$TV_CERT_REMOTE'" < "$TV_CERT"
+        $SSH "$HOST" "umask 077 && cat > '$TV_KEY_REMOTE'" < "$TV_KEY"
+        echo "TV certificate copied to the Kindle (your copy: $TV_CERT)."
+    fi
 fi
 
 echo "== 5/5 looking for an older install (it used to be called Alaa OS)"
