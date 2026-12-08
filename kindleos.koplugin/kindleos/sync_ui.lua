@@ -3,7 +3,9 @@ local ButtonDialog = require("ui/widget/buttondialog")
 local ConfirmBox = require("ui/widget/confirmbox")
 local InfoMessage = require("ui/widget/infomessage")
 local JSON = require("json")
+local InputDialog = require("ui/widget/inputdialog")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
+local Pair = require("kindleos.pair")
 local Net = require("kindleos.net")
 local NetworkMgr = require("ui/network/manager")
 local Notification = require("ui/widget/notification")
@@ -160,6 +162,67 @@ function UI.check()
     finish(string.format(_("Could not check %s.\n%s"), host, Net.describe(code)))
 end
 
+--- Pair with a shared website that has no password: show a code, you type it on the website.
+--- `opts` is for tests: { server = address (skips the question), interval = seconds between questions }.
+function UI.pair(opts)
+    opts = opts or {}
+    local function with_server(address)
+        local server, err = U.normalize_server(address)
+        if not server then return UIManager:show(InfoMessage:new{ text = err }) end
+        NetworkMgr:runWhenOnline(function() UI.pair_with(server, opts) end)
+    end
+    if opts.server then return with_server(opts.server) end
+    local dialog
+    dialog = InputDialog:new{
+        title = _("Website address (no password needed)"),
+        input = Sync.config().server or "", input_hint = _("my-site.vercel.app"),
+        buttons = { {
+            { text = _("Cancel"), callback = function() UIManager:close(dialog) end },
+            { text = _("Next"), is_enter_default = true, callback = function()
+                local address = dialog:getInputText()
+                UIManager:close(dialog)
+                with_server(address)
+            end },
+        } },
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function UI.pair_with(server, opts)
+    local session, err = Pair.start(server)
+    if not session then return UIManager:show(InfoMessage:new{ text = err, timeout = 8 }) end
+    local dialog, finished
+    local started = os.time()
+    local function stop()
+        finished = true
+        if UI._pair_tick then UIManager:unschedule(UI._pair_tick) end
+        if dialog then UIManager:close(dialog) end
+    end
+    dialog = ButtonDialog:new{
+        title = _("Open the website in your browser, go to the Kindle tab and type this code:") .. "\n\n" .. Pair.pretty(session.code) .. "\n\n" .. _("Waiting for you..."),
+        title_align = "center",
+        buttons = { { { text = _("Cancel"), callback = stop } } },
+    }
+    UIManager:show(dialog)
+    UI._pair_tick = function()
+        if finished then return end
+        local key, why, kind = Pair.poll(server, session)
+        if key == "pending" then
+            if os.time() - started > 10 * 60 then stop(); return UIManager:show(InfoMessage:new{ text = _("The code ran out. Start again to get a new one."), timeout = 8 }) end
+            return UIManager:scheduleIn(opts.interval or 3, UI._pair_tick)
+        end
+        stop()
+        if not key then return UIManager:show(InfoMessage:new{ text = why, timeout = 8 }) end
+        local ok, serr = Sync.set_credentials(server, key)
+        if not ok then return UIManager:show(InfoMessage:new{ text = serr, timeout = 8 }) end
+        UIManager:show(InfoMessage:new{ text = _("Linked! Your Kindle will sync with this website now."), timeout = 4 })
+        if opts.after then pcall(opts.after) else UIManager:scheduleIn(1, function() UI.sync_now() end) end
+    end
+    UIManager:scheduleIn(opts.interval or 3, UI._pair_tick)
+    return session
+end
+
 function UI.open()
     local dialog
     dialog = ButtonDialog:new{
@@ -168,6 +231,7 @@ function UI.open()
         buttons = {
             { { text = _("Check connection"), callback = function() UIManager:close(dialog); UI.check() end } },
             { { text = _("Sync now"), callback = function() UIManager:close(dialog); UI.sync_now() end } },
+            { { text = _("Pair with a website (no password)"), callback = function() UIManager:close(dialog); UI.pair() end } },
             { { text = _("Change website or password"), callback = function() UIManager:close(dialog); UI.setup() end } },
             { { text = _("What happened last time"), callback = function()
                 UIManager:close(dialog)

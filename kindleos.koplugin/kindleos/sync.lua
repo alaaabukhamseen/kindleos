@@ -177,6 +177,7 @@ local function send_report(cfg, r)
         revision = r.revision,
         downloaded = r.downloaded,
         skipped = r.skipped,
+        received = r.received,
         failed = r.failed,
         applied = r.applied,
         restart_needed = r.restart_needed,
@@ -203,7 +204,7 @@ end
 function Sync.run(progress)
     progress = progress or function() end
     local cfg = Sync.config()
-    local r = { ok = false, downloaded = {}, skipped = {}, failed = {}, applied = {}, later = {}, restart_needed = {}, notes = {} }
+    local r = { ok = false, downloaded = {}, skipped = {}, received = {}, failed = {}, applied = {}, later = {}, restart_needed = {}, notes = {} }
     if not Sync.is_configured() then
         r.error = "Not set up yet. Tap Set up first."
         return r
@@ -235,6 +236,7 @@ function Sync.run(progress)
             if attr then
                 if attr.mode == "file" and attr.size == f.size then
                     r.skipped[#r.skipped + 1] = f.name
+                    r.received[#r.received + 1] = f.shelf .. "/" .. f.name -- a shared website then deletes its copy
                 else -- something else is already there: leave it alone
                     r.skipped[#r.skipped + 1] = f.name
                     r.notes[#r.notes + 1] = f.name .. ": a different file with this name is already on the Kindle, left untouched"
@@ -242,7 +244,9 @@ function Sync.run(progress)
             else
                 progress({ stage = "file", i = i, n = #files, name = f.name })
                 local done, err = download(cfg, f, dest)
-                if done then r.downloaded[#r.downloaded + 1] = f.name
+                if done then
+                    r.downloaded[#r.downloaded + 1] = f.name
+                    r.received[#r.received + 1] = f.shelf .. "/" .. f.name
                 else r.failed[#r.failed + 1] = { name = f.name, error = err } end
             end
         end
