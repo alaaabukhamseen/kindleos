@@ -19,6 +19,9 @@ end
 
 local opened_this_session = false
 
+-- before the file browser or the library lists anything
+pcall(function() require("kindleos.formats").register() end)
+
 function KindleOS:init()
     self.ui.menu:registerToMainMenu(self)
     pcall(function() require("kindleos.background").start() end)

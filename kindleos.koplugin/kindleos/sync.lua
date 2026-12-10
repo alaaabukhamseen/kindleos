@@ -102,10 +102,11 @@ function Sync.file_has_sha256(path, expected)
     return true
 end
 
---- Add the file `from` to the end of the file `to`. Returns true or false.
-local function append_file(to, from)
+--- Add the file `from` (without its first `skip` bytes) to the end of the file `to`. Returns true or false.
+local function append_file(to, from, skip)
     local src = io.open(from, "rb")
     if not src then return false end
+    if skip and skip > 0 then src:seek("set", skip) end
     local dst = io.open(to, "ab")
     if not dst then src:close(); return false end
     local ok = true
@@ -119,8 +120,65 @@ local function append_file(to, from)
     return ok
 end
 
+--- The website may list, for a file, short-lived addresses straight at its storage ("direct": one per stored piece,
+--- in order). Fetching from there is much faster for big books: the website's own download stops after 60 seconds
+--- each time. Returns the list when it is usable, else nil (then the file comes through the website as before).
+local function direct_pieces(cfg, f)
+    local d = f.direct
+    if type(d) ~= "table" or #d == 0 or #d > 2000 then return nil end
+    local allow_http = tostring(cfg.server):match("^http://") ~= nil -- only a test website on plain http
+    local total = 0
+    for i = 1, #d do
+        local p = d[i]
+        if type(p) ~= "table" or type(p.url) ~= "string" or type(p.size) ~= "number" then return nil end
+        if p.size < 0 or p.size ~= math.floor(p.size) or #p.url > 4096 or p.url:find("[%s%c]") then return nil end
+        if not (p.url:match("^https://[^/]") or (allow_http and p.url:match("^http://[^/]"))) then return nil end
+        total = total + p.size
+    end
+    if total ~= f.size then return nil end
+    return d
+end
+
+-- Shortening a file back to a size (after a failed request wrote into it). Through the C library; checked once with a
+-- small test file, and when it does not work the download falls back to the slower way (temporary file + copy).
+local truncate_ok = nil
+local function truncate(path, size)
+    local ok, done = pcall(function()
+        local ffi = require("ffi")
+        require("ffi/posix_h")
+        local fd = ffi.C.open(path, ffi.C.O_WRONLY)
+        if fd < 0 then return false end
+        local r = ffi.C.ftruncate(fd, size)
+        ffi.C.close(fd)
+        return r == 0
+    end)
+    return ok and done == true and (lfs.attributes(path, "size") or -1) == size
+end
+local function can_truncate(dir)
+    if truncate_ok == nil then
+        local t = dir .. "/.kindleos_truncate_test"
+        local h = io.open(t, "wb")
+        if h then
+            h:write("0123456789"); h:close()
+            truncate_ok = truncate(t, 4)
+            os.remove(t)
+        else
+            truncate_ok = false
+        end
+    end
+    return truncate_ok
+end
+Sync._force_copy_mode = function(on) truncate_ok = not on end -- for the tests
+
+-- LuaSocket reads a response in 2 KB steps; for a big book that is hundreds of thousands of trips through Lua, which
+-- costs real time on the Kindle's processor. Bigger steps while a file downloads, put back afterwards.
+local socket = require("socket")
+Sync.read_step = 65536 -- (the tests change it to compare)
+
 --- A big file is fetched in as many pieces as it takes: when the connection drops, the next try asks only for the
---- rest (the website understands Range). The unfinished `.part` file is kept for the next sync if Wi-Fi stays bad.
+--- rest (Range). The unfinished `.part` file is kept for the next sync if Wi-Fi stays bad.
+--- What arrives is written straight into the `.part` file (a refused answer is cut off again), so the Kindle writes
+--- each byte once; only where shortening a file does not work, it goes through a temporary `.chunk` file.
 local function download(cfg, f, dest)
     local dir = dest:match("^(.*)/[^/]*$")
     util.makePath(dir)
@@ -130,57 +188,114 @@ local function download(cfg, f, dest)
     if have >= f.size then os.remove(part); have = 0 end
     local usage = util.diskUsage(dir)
     if usage.available and usage.available < (f.size - have) + 20 * 1024 * 1024 then return false, "not enough free space" end
+    local straight = can_truncate(dir)
+    local direct = direct_pieces(cfg, f)
+    local site = { { url = U.file_url(cfg.server, f.shelf, f.name), size = f.size } }
     local tries, stalls = 0, 0
+    local max_tries = 40 + 3 * (direct and #direct or 0)
+    local old_step = socket.BLOCKSIZE
+    local function finish(...)
+        socket.BLOCKSIZE = old_step
+        os.remove(chunk)
+        if have == 0 then os.remove(part) end -- never leave an empty .part behind
+        return ...
+    end
     while have < f.size do
         tries = tries + 1
-        if tries > 40 then return false, "download was incomplete (too many tries); it will continue next sync" end
-        local handle, err = io.open(chunk, "wb")
-        if not handle then return false, "cannot write here: " .. tostring(err) end
-        local opts = { sink = ltn12.sink.file(handle), block = 30, total = 3600 }
-        if have > 0 then opts.headers = { Range = "bytes=" .. have .. "-" } end
-        local code = request(cfg, "GET", U.file_url(cfg.server, f.shelf, f.name), opts)
+        if tries > max_tries then return finish(false, "download was incomplete (too many tries); it will continue next sync") end
+        -- which stored piece holds byte `have`, and where in it
+        local list = direct or site
+        local piece, from, at = nil, 0, 0
+        for _, p in ipairs(list) do
+            if have < at + p.size then piece, from = p, have - at; break end
+            at = at + p.size
+        end
+        if not piece then return finish(false, "download was incomplete") end
+        local remaining = piece.size - from
+        local target = straight and part or chunk
+        if straight and have == 0 then os.remove(part) end
+        local handle, err = io.open(target, straight and "ab" or "wb")
+        if not handle then return finish(false, "cannot write here: " .. tostring(err)) end
+        local opts = { sink = ltn12.sink.file(handle), block = 30, total = 3600, anonymous = direct ~= nil }
+        if from > 0 then opts.headers = { Range = "bytes=" .. from .. "-" } end
+        socket.BLOCKSIZE = Sync.read_step
+        local code = request(cfg, "GET", piece.url, opts)
+        socket.BLOCKSIZE = old_step
         pcall(handle.close, handle)
-        local got = lfs.attributes(chunk, "size") or 0
-        if (code == 200 and have == 0) or code == 206 then
-            if have == 0 then
-                os.remove(part)
-                if got > 0 and not os.rename(chunk, part) then os.remove(chunk); return false, "could not save the download" end
-            elseif not append_file(part, chunk) then
-                os.remove(chunk)
-                return false, "could not save the download"
+        local got = (lfs.attributes(target, "size") or 0) - (straight and have or 0)
+        if got < 0 then got = 0 end
+        -- the first bytes of what arrived (an error answer explains itself there), then forget what arrived
+        local function drop()
+            local detail = ""
+            local pf = io.open(target, "rb")
+            if pf then
+                if straight then pf:seek("set", have) end
+                detail = (pf:read(160) or ""):gsub("%c+", " ")
+                pf:close()
             end
-            os.remove(chunk)
+            if straight then
+                if have == 0 or not truncate(part, have) then os.remove(part); have = 0 end
+            else
+                os.remove(chunk)
+            end
+            return detail
+        end
+        -- keep what arrived (it continues the .part file exactly)
+        local function keep(skip)
+            if not straight then
+                if have == 0 and not skip then
+                    os.remove(part)
+                    if got > 0 and not os.rename(chunk, part) then os.remove(chunk); return false end
+                elseif not append_file(part, chunk, skip) then
+                    os.remove(chunk)
+                    return false
+                end
+                os.remove(chunk)
+            end
             local now = lfs.attributes(part, "size") or 0
             stalls = now > have and 0 or stalls + 1
             have = now
-            if stalls >= 3 then return false, "download was incomplete (the connection keeps dropping); it will continue next sync" end
+            return true
+        end
+        local accepted = (code == 200 and from == 0) or code == 206
+        if accepted and got <= remaining then
+            if not keep() then return finish(false, "could not save the download") end
+            if stalls >= 3 then
+                if direct then direct = nil; stalls = 0
+                else return finish(false, "download was incomplete (the connection keeps dropping); it will continue next sync") end
+            end
+        elseif direct and code == 200 and not straight and got > from and got - from <= remaining then
+            -- the storage sent the whole piece again: keep only the part we did not have
+            if not keep(from) then return finish(false, "could not save the download") end
+        elseif direct and type(code) == "number" then
+            -- the storage's address stopped working (expired, refused, no ranges...): the rest comes through the website
+            drop()
+            direct = nil
         elseif code == 200 or code == 416 then
             -- the website sent the whole file again (ignored the range), or our unfinished part does not fit: start over
-            os.remove(chunk); os.remove(part); have = 0
+            drop()
+            os.remove(part); have = 0
             stalls = stalls + 1
-            if stalls >= 3 then return false, "download was incomplete" end
+            if stalls >= 3 then return finish(false, "download was incomplete") end
         elseif type(code) == "number" then
-            -- the website's own explanation was written into the temporary file: show it
-            local detail = ""
-            local pf = io.open(chunk, "rb")
-            if pf then detail = (pf:read(160) or ""):gsub("%c+", " "); pf:close() end
-            os.remove(chunk)
-            return false, "the website answered " .. code .. (detail ~= "" and (": " .. detail) or "")
+            local detail = drop()
+            return finish(false, "the website answered " .. code .. (detail ~= "" and (": " .. detail) or ""))
         else
             -- a dropped connection: keep what arrived and ask for the rest
-            if got > 0 then
-                if have == 0 then os.remove(part) end
-                if append_file(part, chunk) then
-                    stalls = 0
-                    have = lfs.attributes(part, "size") or have
-                end
+            if got > 0 and got <= remaining then
+                if not keep() then return finish(false, "could not save the download") end
+                stalls = 0
             else
+                if got > 0 then drop() end
                 stalls = stalls + 1
             end
-            os.remove(chunk)
-            if stalls >= 3 then return false, "download was incomplete (" .. tostring(code) .. "); it will continue next sync" end
+            if stalls >= 3 then
+                if direct then direct = nil; stalls = 0
+                else return finish(false, "download was incomplete (" .. tostring(code) .. "); it will continue next sync") end
+            end
         end
     end
+    socket.BLOCKSIZE = old_step
     if have ~= f.size then
         os.remove(part)
         return false, "download was incomplete"

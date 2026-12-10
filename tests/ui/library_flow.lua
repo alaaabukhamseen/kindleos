@@ -19,6 +19,7 @@ H.step(0.5, function()
     -- empty library first
     local shelves = Library.shelves()
     H.check("two shelves", #shelves, 2)
+    H.check(".azw3 books are known to KOReader", require("document/documentregistry"):hasProvider("/x/Kindle book.azw3"), true)
     H.check("books shelf starts empty", #shelves[1].files, 0)
     -- now add things like a sync would
     mk(lib .. "/Books"); mk(lib .. "/Manga")
