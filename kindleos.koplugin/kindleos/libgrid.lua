@@ -2,6 +2,10 @@
 -- The data work (series, sorting, search, paging) is in libutil.lua; this file is only the screen.
 local Blitbuffer = require("ffi/blitbuffer")
 local Button = require("ui/widget/button")
+local ButtonDialog = require("ui/widget/buttondialog")
+local ConfirmBox = require("ui/widget/confirmbox")
+local InfoMessage = require("ui/widget/infomessage")
+local InputDialog = require("ui/widget/inputdialog")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device = require("device")
 local Font = require("ui/font")
@@ -16,7 +20,7 @@ local ProgressWidget = require("ui/widget/progresswidget")
 local Size = require("ui/size")
 local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
-local TitleBar = require("ui/widget/titlebar")
+local TitleBar = require("kindleos.uikit").TitleBar -- (with a Back arrow)
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
@@ -128,7 +132,28 @@ function Card:init()
         height = Screen:scaleBySize(54), height_adjust = true, height_overflow_show_ellipsis = true, alignment = "center",
     }
     self[1] = VerticalGroup:new{ align = "center", frame, VerticalSpan:new{ width = Screen:scaleBySize(4) }, title, sub }
-    self.ges_events = { Tap = { GestureRange:new{ ges = "tap", range = self.dimen } } }
+    self.ges_events = {
+        Tap = { GestureRange:new{ ges = "tap", range = self.dimen } },
+        Hold = { GestureRange:new{ ges = "hold", range = self.dimen } },
+        HoldRelease = { GestureRange:new{ ges = "hold_release", range = self.dimen } },
+    }
+end
+
+-- Hold a book: KOReader reports a hold after about half a second; the menu comes when the finger is still down
+-- 2.5 seconds later (about 3 seconds in all), so a slow tap never opens it by mistake.
+Card.HOLD_MORE = 2.5
+function Card:onHold()
+    if not self.on_hold then return true end
+    self.holding = true
+    local me = self
+    UIManager:scheduleIn(self.HOLD_MORE, function()
+        if me.holding then me.holding = false; me.on_hold() end
+    end)
+    return true
+end
+function Card:onHoldRelease()
+    self.holding = false
+    return true
 end
 
 function Card:onTap()
@@ -211,7 +236,6 @@ function Grid:build()
 
     local title = TitleBar:new{
         width = sw, fullscreen = true, title = _("My library"), with_bottom_line = true,
-        left_icon = "appbar.search", left_icon_tap_callback = function() self:askSearch() end,
         close_callback = function() self:onClose() end, show_parent = self,
     }
     -- tabs
@@ -234,7 +258,16 @@ function Grid:build()
         return Button:new{ text = text, width = width, bordersize = Size.border.button, radius = Screen:scaleBySize(8), text_font_size = 24, callback = cb, show_parent = self }
     end
     local gap = HorizontalSpan:new{ width = Screen:scaleBySize(8) }
-    if self.group then
+    if self.selecting then
+        local n = 0
+        for __ in pairs(self.selected) do n = n + 1 end
+        local other = self.tab == "manga" and "books" or "manga"
+        tools[#tools + 1] = tool(string.format(_("Delete %d"), n), function() self:deleteSelected() end, math.floor((sw - 2 * pad) * 0.3))
+        tools[#tools + 1] = gap
+        tools[#tools + 1] = tool(other == "manga" and _("Move to Manga") or _("Move to Books"), function() self:moveSelected(other) end, math.floor((sw - 2 * pad) * 0.36))
+        tools[#tools + 1] = gap
+        tools[#tools + 1] = tool(_("Done"), function() self.selecting, self.selected = false, {}; self:refresh() end, math.floor((sw - 2 * pad) * 0.26))
+    elseif self.group then
         tools[#tools + 1] = tool("< " .. self.group.title, function() self.group, self.page = nil, 1; self:refresh() end, math.floor((sw - 2 * pad) * 0.6))
     elseif self.tab ~= "apps" then
         tools[#tools + 1] = tool(_("Sort: ") .. _(Utils.SORT_LABELS[self.sort]), function() self:nextSort() end, math.floor((sw - 2 * pad) * 0.3))
@@ -243,8 +276,14 @@ function Grid:build()
         tools[#tools + 1] = gap
         tools[#tools + 1] = tool(I.list .. " \"" .. self.query .. "\"  x", function() self.query, self.page = "", 1; self:refresh() end, math.floor((sw - 2 * pad) * 0.4))
     end
-    tools[#tools + 1] = gap
-    tools[#tools + 1] = tool(_("All files"), function() if self.browse then self.browse() end end, math.floor((sw - 2 * pad) * 0.26))
+    if self.query == "" and not self.selecting then
+        tools[#tools + 1] = gap
+        tools[#tools + 1] = tool(_("Search"), function() self:askSearch() end, math.floor((sw - 2 * pad) * 0.26))
+    end
+    if not self.selecting and not require("kindleos.home").kindleos_only() then -- KOReader's file browser, unless KindleOS hides KOReader
+        tools[#tools + 1] = gap
+        tools[#tools + 1] = tool(_("All files"), function() if self.browse then self.browse() end end, math.floor((sw - 2 * pad) * 0.26))
+    end
 
     -- grid
     local gw = sw - 2 * pad
@@ -325,10 +364,115 @@ function Grid:makeCard(e, w, h)
             callback = function() self.group, self.page = e, 1; self:refresh() end }
     end
     local pct, done = Info.progress(e.file.path)
-    local card = Card:new{ entry = e, width = w, height = h, cover_path = e.file.path, progress = pct, done = done, subtitle = util_size(e.file.size),
-        callback = function() if self.open_book then self.open_book(e.file.path) end end }
+    local path = e.file.path
+    -- a book never opened yet (KOReader keeps no reading position for it) is marked New until you open it
+    local is_new = false
+    pcall(function() is_new = not require("docsettings"):hasSidecarFile(path) end)
+    local subtitle = is_new and (I.star .. " " .. _("New") .. "  " .. util_size(e.file.size)) or util_size(e.file.size)
+    if self.selecting then
+        subtitle = self.selected[path] and (I.check .. " " .. _("Selected")) or _("Tap to select")
+        pct, done = nil, false
+    end
+    local card = Card:new{ entry = e, width = w, height = h, cover_path = path, progress = pct, done = done, subtitle = subtitle,
+        callback = function()
+            if self.selecting then
+                self.selected[path] = not self.selected[path] or nil
+                return self:refresh()
+            end
+            if self.open_book then self.open_book(path) end
+        end,
+        on_hold = function() if not self.selecting then self:bookMenu(e) end end }
+    card.is_new = is_new
     card.has_cover = Covers.get(e.file.path) ~= nil
     return card
+end
+
+--- Hold a book: Rename or Delete.
+function Grid:bookMenu(e)
+    local BookFile = require("kindleos.bookfile")
+    local path = e.file.path
+    local name = path:match("([^/]+)$")
+    local dialog
+    dialog = ButtonDialog:new{
+        name = "kindleos_book_menu",
+        title = name,
+        title_align = "center",
+        buttons = {
+            { { text = _("Rename"), callback = function()
+                UIManager:close(dialog)
+                local input
+                input = InputDialog:new{
+                    title = _("New name"),
+                    input = (name:gsub("%.[^.]+$", "")),
+                    buttons = { {
+                        { text = _("Cancel"), id = "close", callback = function() UIManager:close(input) end },
+                        { text = _("Rename"), is_enter_default = true, callback = function()
+                            local ok, why = BookFile.rename(path, input:getInputText())
+                            UIManager:close(input)
+                            if not ok then return UIManager:show(InfoMessage:new{ text = why, timeout = 4 }) end
+                            self:refresh()
+                        end },
+                    } },
+                }
+                UIManager:show(input)
+                input:onShowKeyboard()
+            end } },
+            { { text = _("Delete"), callback = function()
+                UIManager:close(dialog)
+                UIManager:show(ConfirmBox:new{
+                    text = string.format(_("Delete \"%s\" from this Kindle?\n\nThis cannot be undone."), name),
+                    ok_text = _("Delete"),
+                    ok_callback = function()
+                        local ok, why = BookFile.delete(path)
+                        if not ok then return UIManager:show(InfoMessage:new{ text = why, timeout = 4 }) end
+                        self:refresh()
+                    end,
+                })
+            end } },
+            { { text = _("Select several books"), callback = function()
+                UIManager:close(dialog)
+                self.selecting, self.selected = true, { [path] = true }
+                self:refresh()
+            end } },
+            { { text = _("Cancel"), callback = function() UIManager:close(dialog) end } },
+        },
+    }
+    UIManager:show(dialog)
+end
+
+function Grid:selectedPaths()
+    local out = {}
+    for p in pairs(self.selected or {}) do out[#out + 1] = p end
+    table.sort(out)
+    return out
+end
+
+function Grid:deleteSelected()
+    local paths = self:selectedPaths()
+    if #paths == 0 then return end
+    UIManager:show(ConfirmBox:new{
+        text = string.format(_("Delete %d books from this Kindle?\n\nThis cannot be undone."), #paths),
+        ok_text = _("Delete"),
+        ok_callback = function()
+            local BookFile = require("kindleos.bookfile")
+            local failed = 0
+            for __, p in ipairs(paths) do if not BookFile.delete(p) then failed = failed + 1 end end
+            self.selecting, self.selected = false, {}
+            self:refresh()
+            if failed > 0 then UIManager:show(InfoMessage:new{ text = string.format(_("%d could not be deleted."), failed), timeout = 4 }) end
+        end,
+    })
+end
+
+--- Move the selected books to the other shelf (Books <-> Manga).
+function Grid:moveSelected(shelf)
+    local BookFile = require("kindleos.bookfile")
+    local dir = require("kindleos.sync").library_dir() .. "/" .. (shelf == "manga" and "Manga" or "Books")
+    local failed = 0
+    for __, p in ipairs(self:selectedPaths()) do if not BookFile.move(p, dir) then failed = failed + 1 end end
+    self.selecting, self.selected = false, {}
+    self:refresh()
+    if failed > 0 then UIManager:show(InfoMessage:new{ text = string.format(_("%d could not be moved (a book with the same name is already there)."), failed), timeout = 4 }) end
 end
 
 function Grid:refresh(keep_tries)

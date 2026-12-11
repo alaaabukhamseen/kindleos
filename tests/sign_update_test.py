@@ -158,6 +158,9 @@ class InstallerKeyTest(unittest.TestCase):
         self.assertNotIn(pc, r.stdout + r.stderr, "the key is never printed")
         self.assertTrue((self.kr / "plugins" / "kindleos.koplugin" / "main.lua").exists())
         self.assertTrue((self.dir / "docs" / "KindleOS.sh").exists())
+        safe = self.dir / "docs" / "KindleOS Safe Mode.sh"
+        self.assertTrue(safe.exists(), "the Safe Mode book is added too")
+        self.assertIn("kindleos_safe_mode", safe.read_text())
 
     def test_second_install_keeps_the_same_key(self):
         self.install()

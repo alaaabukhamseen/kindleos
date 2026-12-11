@@ -4,6 +4,29 @@ local Device = require("device")
 local Rules = require("kindleos.chess.rules")
 
 local H = { fails = 0 }
+
+-- Bug catcher for every test: KindleOS code that writes a global variable (a missing "local") or reads one that does
+-- not exist (a typo) is reported as a failure. KOReader's own globals are not touched.
+do
+    local function from_kindleos(level)
+        local info = debug.getinfo(level, "S")
+        return info and info.source and info.source:find("kindleos.koplugin/", 1, true) and info.source or nil
+    end
+    local KNOWN_READS = { G_reader_settings = true, G_defaults = true, jit = true, bit = true }
+    H.global_problems = {}
+    setmetatable(_G, {
+        __newindex = function(t, k, v)
+            local src = from_kindleos(2)
+            if src then H.global_problems[#H.global_problems + 1] = "writes global '" .. tostring(k) .. "' in " .. src:match("kindleos.koplugin/(.*)") .. ":" .. (debug.getinfo(2, "l").currentline or "?") end
+            rawset(t, k, v)
+        end,
+        __index = function(t, k)
+            local src = from_kindleos(2)
+            if src and not KNOWN_READS[k] then H.global_problems[#H.global_problems + 1] = "reads unknown global '" .. tostring(k) .. "' in " .. src:match("kindleos.koplugin/(.*)") .. ":" .. (debug.getinfo(2, "l").currentline or "?") end
+            return nil
+        end,
+    })
+end
 local dir = os.getenv("KINDLEOS_SHOTS")
 local report = io.open(dir .. "/report.txt", "a")
 
@@ -38,6 +61,10 @@ function H.step(delay, fn) steps[#steps + 1] = { delay, fn } end
 local function run(i)
     local st = steps[i]
     if not st then
+        local seen = {}
+        for __, p in ipairs(H.global_problems) do
+            if not seen[p] then seen[p] = true; H.fails = H.fails + 1; H.log("FAIL global variable: " .. p) end
+        end
         H.log(H.fails == 0 and "ALL OK" or (H.fails .. " FAILURES"))
         report:close()
         UIManager:quit(H.fails == 0 and 0 or 1)

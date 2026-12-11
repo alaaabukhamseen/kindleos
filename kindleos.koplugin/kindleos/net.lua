@@ -22,6 +22,14 @@ function Net.request(cfg, method, url, opts)
         req.user = U.USER
         req.password = cfg.password
     end
+    -- opts.poll(): true when the person pressed Cancel. Asked for every piece that arrives; stops the request.
+    if opts.poll then
+        local sink, poll = req.sink, opts.poll
+        req.sink = function(chunk, err)
+            if poll() then return nil, "cancelled" end
+            return sink(chunk, err)
+        end
+    end
     for k, v in pairs(opts.headers or {}) do headers[k] = v end
     if opts.body then
         headers["Content-Type"] = "application/json"

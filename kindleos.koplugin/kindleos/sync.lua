@@ -139,6 +139,9 @@ local function direct_pieces(cfg, f)
     return d
 end
 
+--- What download() and Sync.run() say when the person pressed Cancel.
+Sync.CANCELLED = "cancelled"
+
 -- Shortening a file back to a size (after a failed request wrote into it). Through the C library; checked once with a
 -- small test file, and when it does not work the download falls back to the slower way (temporary file + copy).
 local truncate_ok = nil
@@ -179,7 +182,7 @@ Sync.read_step = 65536 -- (the tests change it to compare)
 --- rest (Range). The unfinished `.part` file is kept for the next sync if Wi-Fi stays bad.
 --- What arrives is written straight into the `.part` file (a refused answer is cut off again), so the Kindle writes
 --- each byte once; only where shortening a file does not work, it goes through a temporary `.chunk` file.
-local function download(cfg, f, dest)
+local function download(cfg, f, dest, poll, on_bytes)
     local dir = dest:match("^(.*)/[^/]*$")
     util.makePath(dir)
     local part, chunk = dest .. ".part", dest .. ".chunk"
@@ -201,6 +204,8 @@ local function download(cfg, f, dest)
         return ...
     end
     while have < f.size do
+        -- Cancel pressed: stop here; what arrived stays in the .part file and continues next sync
+        if poll and poll() then return finish(false, Sync.CANCELLED) end
         tries = tries + 1
         if tries > max_tries then return finish(false, "download was incomplete (too many tries); it will continue next sync") end
         -- which stored piece holds byte `have`, and where in it
@@ -216,7 +221,17 @@ local function download(cfg, f, dest)
         if straight and have == 0 then os.remove(part) end
         local handle, err = io.open(target, straight and "ab" or "wb")
         if not handle then return finish(false, "cannot write here: " .. tostring(err)) end
-        local opts = { sink = ltn12.sink.file(handle), block = 30, total = 3600, anonymous = direct ~= nil }
+        local sink = ltn12.sink.file(handle)
+        if on_bytes then -- how far along: what was there before this request plus what arrived in it
+            local arrived = 0
+            local base = have
+            local file_sink = sink
+            sink = function(chunk, err)
+                if chunk then arrived = arrived + #chunk; on_bytes(base + arrived, f.size) end
+                return file_sink(chunk, err)
+            end
+        end
+        local opts = { sink = sink, block = 30, total = 3600, anonymous = direct ~= nil, poll = poll }
         if from > 0 then opts.headers = { Range = "bytes=" .. from .. "-" } end
         socket.BLOCKSIZE = Sync.read_step
         local code = request(cfg, "GET", piece.url, opts)
@@ -321,6 +336,22 @@ end
 
 Sync.download = download -- for the tests
 
+--- Is a download waiting to be finished (an unfinished .part file in the library)?
+function Sync.has_unfinished()
+    for _, shelf in ipairs({ "books", "manga" }) do
+        local dir = folder_for(shelf)
+        if lfs.attributes(dir, "mode") == "directory" then
+            for name in lfs.dir(dir) do
+                if name:match("%.part$") then return true end
+            end
+        end
+    end
+    return false
+end
+
+--- Did the person press Cancel in the last sync?
+function Sync.last_cancelled() return store():readSetting("last_cancelled") == true end
+
 -- ---------------------------------------------------------------------------------------------
 -- settings and sleep screen
 -- ---------------------------------------------------------------------------------------------
@@ -376,7 +407,9 @@ end
 -- ---------------------------------------------------------------------------------------------
 --- progress(info) is called with { stage = "manifest" } or { stage = "file", i =, n =, name = }.
 --- Returns a result table; result.error is set when nothing could be done.
-function Sync.run(progress)
+--- progress(p): called at each stage. poll(): true when the person pressed Cancel (see busy.lua); the sync then stops
+--- at the next safe point and r.cancelled is set (files already downloaded stay; settings are not applied).
+function Sync.run(progress, poll)
     progress = progress or function() end
     local cfg = Sync.config()
     local r = { ok = false, downloaded = {}, skipped = {}, received = {}, failed = {}, applied = {}, later = {}, restart_needed = {}, notes = {} }
@@ -386,7 +419,11 @@ function Sync.run(progress)
     end
 
     progress({ stage = "manifest" })
-    local code, _, chunks = request(cfg, "GET", cfg.server .. "/api/sync/manifest", { block = 20, total = 60 })
+    local code, _, chunks = request(cfg, "GET", cfg.server .. "/api/sync/manifest", { block = 20, total = 60, poll = poll })
+    if poll and poll() then
+        r.cancelled = true
+        return r
+    end
     if code ~= 200 then
         r.error = describe(code)
         r.refused = (code == 401 or code == 403) or nil -- the saved password/key is no longer accepted
@@ -418,14 +455,31 @@ function Sync.run(progress)
                     r.notes[#r.notes + 1] = f.name .. ": a different file with this name is already on the Kindle, left untouched"
                 end
             else
-                progress({ stage = "file", i = i, n = #files, name = f.name })
-                local done, err = download(cfg, f, dest)
+                if poll and poll() then r.cancelled = true; break end
+                progress({ stage = "file", i = i, n = #files, name = f.name, size = f.size })
+                local done, err = download(cfg, f, dest, poll, function(got, size)
+                    progress({ stage = "bytes", i = i, n = #files, name = f.name, done = got, size = size })
+                end)
                 if done then
                     r.downloaded[#r.downloaded + 1] = f.name
                     r.received[#r.received + 1] = f.shelf .. "/" .. f.name
+                elseif err == Sync.CANCELLED then
+                    r.cancelled = true
+                    break
                 else r.failed[#r.failed + 1] = { name = f.name, error = err } end
             end
         end
+    end
+    local s0 = store()
+    s0:saveSetting("last_cancelled", r.cancelled == true)
+    s0:flush()
+    if r.cancelled then
+        -- stopped by the person: keep what arrived, tell the website, and leave the rest for the next sync
+        local s = store()
+        s:saveSetting("last_text", table.concat(U.summary_lines(r), "\n"))
+        s:flush()
+        send_report(cfg, r)
+        return r
     end
 
     -- 1b. the games' words, only when the website's copy changed (a problem is mentioned, never fatal)

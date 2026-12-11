@@ -13,6 +13,13 @@ function Repaint.full(delay)
     UIManager:scheduleIn(delay or 0.25, fire)
 end
 
+--- Redraw the whole screen without the flash (for screens whose flash is switched off).
+local function redraw() UIManager:setDirty("all", "ui") end
+function Repaint.redraw(delay)
+    UIManager:unschedule(redraw)
+    UIManager:scheduleIn(delay or 0.05, redraw)
+end
+
 --- Wrap a function (a tile's action) so the screen is repainted after it ran.
 function Repaint.after(fn)
     return function(...)

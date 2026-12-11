@@ -26,27 +26,49 @@ function UI.restart_now()
     UIManager:scheduleIn(3, function() UIManager:restartKOReader() end)
 end
 
-function UI.install(info)
-    local shown
-    local function progress(text)
-        if shown then UIManager:close(shown) end
-        shown = InfoMessage:new{ text = text }
-        UIManager:show(shown)
-        UIManager:forceRePaint()
-    end
-    local ok, err = Update.install(info, progress)
-    if shown then UIManager:close(shown) end
-    if not ok then
-        say(err)
-        return false, err
-    end
+local function installed(info)
     UIManager:show(ConfirmBox:new{
         text = string.format(_("KindleOS is now version %s.\nKOReader has to restart to use it."), info.version),
         ok_text = _("Restart now"),
         cancel_text = _("Later"),
         ok_callback = function() UI.restart_now() end,
     })
-    return true
+end
+
+--- Download and install, with a Cancel button while it downloads (nothing is changed when you cancel).
+function UI.install(info)
+    require("kindleos.busy").run(string.format(_("Downloading KindleOS %s..."), info.version), function(job)
+        return { Update.install(info, function(text, final)
+            if final then job:no_cancel(text) else job:say(text) end
+        end, job:poller()) }
+    end, function(ran, r)
+        if not ran then return say(_("Something unexpected went wrong: ") .. tostring(r)) end
+        local ok, err = r[1], r[2]
+        if ok then
+            pcall(function() require("kindleos.notices").remember_update(info.version, info.notes) end)
+            return installed(info)
+        end
+        if err == Update.CANCELLED then return say(_("Update cancelled. Nothing was changed.")) end
+        say(err)
+    end)
+end
+
+local function show_check(r)
+    if r.cancelled then return end
+    if r.error then return say(r.error) end
+    if r.state == "none" then return say(_("No update is available yet.")) end
+    if r.state == "same" then return say(string.format(_("You have the latest version (%s)."), Update.version())) end
+    if r.state == "older" then
+        return say(string.format(_("Your website has an older version (%s) than the one you have (%s). Nothing to do."), r.info.version, Update.version()))
+    end
+    local notes = r.info.notes ~= "" and ("\n\n" .. r.info.notes) or ""
+    UIManager:show(ConfirmBox:new{
+        text = string.format(_("KindleOS %s is ready (you have %s).%s\n\nUpdate now? Your saved games, wallpapers and settings stay as they are."),
+            r.info.version, Update.version(), notes),
+        ok_text = _("Update"),
+        cancel_text = _("Not now"),
+        ok_callback = function() UI.install(r.info) end,
+    })
 end
 
 function UI.check()
@@ -55,25 +77,12 @@ function UI.check()
         return
     end
     NetworkMgr:runWhenOnline(function()
-        local msg = InfoMessage:new{ text = _("Looking for an update...") }
-        UIManager:show(msg)
-        UIManager:forceRePaint()
-        local r = Update.check()
-        UIManager:close(msg)
-        if r.error then return say(r.error) end
-        if r.state == "none" then return say(_("No update is available yet.")) end
-        if r.state == "same" then return say(string.format(_("You have the latest version (%s)."), Update.version())) end
-        if r.state == "older" then
-            return say(string.format(_("Your website has an older version (%s) than the one you have (%s). Nothing to do."), r.info.version, Update.version()))
-        end
-        local notes = r.info.notes ~= "" and ("\n\n" .. r.info.notes) or ""
-        UIManager:show(ConfirmBox:new{
-            text = string.format(_("KindleOS %s is ready (you have %s).%s\n\nUpdate now? Your saved games, wallpapers and settings stay as they are."),
-                r.info.version, Update.version(), notes),
-            ok_text = _("Update"),
-            cancel_text = _("Not now"),
-            ok_callback = function() UI.install(r.info) end,
-        })
+        require("kindleos.busy").run(_("Looking for an update..."), function(job)
+            return Update.check(job:poller())
+        end, function(ran, r)
+            if not ran then return say(_("Something unexpected went wrong: ") .. tostring(r)) end
+            show_check(r)
+        end)
     end)
 end
 

@@ -20,10 +20,22 @@ local Screen = Device.screen
 
 local UIKit = {}
 
+--- KindleOS's title bar: KOReader's, plus a "back" arrow in the top-left corner that does what the X does
+--- (so every KindleOS screen has Back in the same place). A screen that uses that corner for itself keeps it.
+UIKit.TitleBar = require("ui/widget/titlebar"):extend{}
+function UIKit.TitleBar:init()
+    if self.close_callback and not self.left_icon and self.kindleos_back ~= false then
+        self.left_icon = "chevron.left"
+        self.left_icon_tap_callback = self.close_callback
+    end
+    require("ui/widget/titlebar").init(self)
+end
+
 UIKit.icons = {
     book = "\u{f02d}", image = "\u{f03e}", sync = "\u{f021}", gamepad = "\u{f11b}", cog = "\u{f013}",
     download = "\u{f019}", cloud = "\u{f0c2}", home = "\u{f015}", list = "\u{f03a}", folder = "\u{f07b}",
     check = "\u{f00c}", clock = "\u{f017}", file = "\u{f15b}", moon = "\u{f186}", wifi = "\u{f1eb}", puzzle = "\u{f12e}", star = "\u{f005}", terminal = "\u{f120}", wrench = "\u{f0ad}", tv = "\u{f26c}",
+    sliders = "\u{f1de}", briefcase = "\u{f0b1}", folder_open = "\u{f07c}", lock = "\u{f023}", info = "\u{f05a}",
 }
 
 --- A big tappable tile: an icon above a label, with a rounded border. opts: icon, label, width, height, callback.

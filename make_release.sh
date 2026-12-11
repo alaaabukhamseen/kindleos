@@ -9,7 +9,7 @@ NAME=kindleos-$VERSION
 STAGE=$(mktemp -d)
 mkdir -p "$STAGE/$NAME/launcher" "$STAGE/$NAME/tools" dist
 cp -r kindleos.koplugin "$STAGE/$NAME/"
-cp launcher/KindleOS.sh "$STAGE/$NAME/launcher/"
+cp launcher/KindleOS.sh "launcher/KindleOS Safe Mode.sh" "$STAGE/$NAME/launcher/"
 cp install_to_kindle.sh VERSION "$STAGE/$NAME/"
 cp tools/make_wallpaper.py tools/send_wallpaper.sh tools/sign_update.py "$STAGE/$NAME/tools/"
 cat > "$STAGE/$NAME/INSTALL.txt" <<TXT

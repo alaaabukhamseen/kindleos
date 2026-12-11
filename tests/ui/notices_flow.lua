@@ -1,0 +1,38 @@
+-- Runs inside headless KOReader: "KindleOS X is out" is said at most once a day, only with Wi-Fi on, never when
+-- switched off; "What's new" shows once after an update, then never again.
+local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
+local UIManager = require("ui/uimanager")
+local N = require("kindleos.notices")
+local version = require("kindleos.version")
+local newer = function() return { state = "newer", info = { version = "99.0.0" } } end
+
+H.step(0.3, function()
+    H.dismiss_popups()
+    H.check("no Wi-Fi: nothing is checked", N.maybe_tell_update(newer, false), false)
+    H.check("Wi-Fi on and an update out: told", N.maybe_tell_update(newer, true), true)
+    H.check("the notice is on screen", H.find("kindleos_update_notice") ~= nil, true)
+    H.shot("update_notice")
+    UIManager:close(H.find("kindleos_update_notice"))
+    H.check("not again the same day", N.maybe_tell_update(newer, true), false)
+    G_reader_settings:saveSetting("kindleos_update_notice_last", os.time() - N.EVERY - 1)
+    H.check("again the next day", N.maybe_tell_update(newer, true), true)
+    UIManager:close(H.find("kindleos_update_notice"))
+    G_reader_settings:saveSetting("kindleos_update_notice_last", 0)
+    H.check("nothing new: nothing said", N.maybe_tell_update(function() return { state = "same" } end, true), false)
+    G_reader_settings:saveSetting("kindleos_update_notice_last", 0)
+    G_reader_settings:saveSetting("kindleos_update_notice", false)
+    H.check("switched off in Settings: nothing", N.maybe_tell_update(newer, true), false)
+    G_reader_settings:delSetting("kindleos_update_notice")
+    -- What's new
+    H.check("nothing remembered: no What's new", N.show_whats_new(), false)
+    N.remember_update(version, "- The reader is simpler\n- Hold a book to delete it")
+    H.check("after an update: What's new shows", N.show_whats_new(), true)
+    local v = H.find("kindleos_whats_new")
+    H.check("with the update's notes", v and tostring(v.text):find("reader is simpler", 1, true) ~= nil, true)
+    H.shot("whats_new")
+    if v then UIManager:close(v) end
+    H.check("only once", N.show_whats_new(), false)
+    N.remember_update("0.0.1", "old")
+    H.check("notes of another version are not shown", N.show_whats_new(), false)
+end)
+H.run()

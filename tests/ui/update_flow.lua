@@ -1,4 +1,6 @@
 local H = dofile(os.getenv("KINDLEOS_UI_DIR") .. "/harness.lua")
+-- (the daily "an update is out" notice is tested in notices_flow.lua; here it would cover the dialogs this test checks)
+G_reader_settings:saveSetting("kindleos_update_notice", false)
 local UIManager = require("ui/uimanager")
 local DataStorage = require("datastorage")
 local lfs = require("libs/libkoreader-lfs")
@@ -78,6 +80,13 @@ H.step(0.2, function()
     -- now put the key on the Kindle (what install_to_kindle.sh does)
     local f = io.open(Update.key_path(), "wb"); f:write(read(key_file)); f:close()
     H.check("key is found", Update.key() ~= nil, true)
+    -- Cancel: a check that is cancelled says so; a cancelled download changes nothing
+    H.check("a cancelled check says so", Update.check(function() return true end).cancelled, true)
+    local again = Update.check()
+    local cok, cerr = Update.install(again.info, nil, function() return true end)
+    H.check("a cancelled update installs nothing", cok, false)
+    H.check("and says it was cancelled", cerr, Update.CANCELLED)
+    H.check("plugin untouched after a cancelled update", tree_hash(plugin), before)
 end)
 
 local bad = {

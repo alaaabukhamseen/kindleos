@@ -57,7 +57,10 @@ end
 --- A screen has just opened: flash if that is wanted for this screen.
 function Refresh.opened(id, delay)
     counters[id] = 0
-    if Refresh.get(id).open then Repaint.full(delay) end
+    if Refresh.get(id).open then return Repaint.full(delay) end
+    -- no flash wanted: still redraw the WHOLE screen (without the flash), or e-ink would only update the corner
+    -- around the button that was tapped and keep showing the old screen everywhere else
+    Repaint.redraw(delay)
 end
 
 --- The screen was updated (a key press, a new line of output): flash after every N of them.

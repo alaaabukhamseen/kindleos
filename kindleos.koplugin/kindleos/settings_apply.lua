@@ -75,6 +75,12 @@ local function current(def)
     return v
 end
 
+--- The value a setting has now (as the website would send it).
+function Apply.current(key)
+    local def = Apply.def(key)
+    return def and current(def)
+end
+
 --- Apply a settings table from the website.
 --- Returns { applied = {keys}, restart = {keys}, later = {keys}, unchanged = {keys}, rejected = { {key=, error=}, ... } }
 function Apply.apply_all(settings)

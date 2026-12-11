@@ -11,7 +11,7 @@ local RB = require("kindleos.tv.button")
 local Stats = require("kindleos.stats")
 local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
-local TitleBar = require("ui/widget/titlebar")
+local TitleBar = require("kindleos.uikit").TitleBar -- (with a Back arrow)
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
@@ -26,6 +26,7 @@ local StatsScreen = InputContainer:extend{ name = "kindleos_stats", covers_fulls
 function StatsScreen.open(path)
     local s = StatsScreen:new{ path = path }
     UIManager:show(s)
+    require("kindleos.refresh").opened("other") -- (the whole screen, not only the corner that was tapped)
     return s
 end
 

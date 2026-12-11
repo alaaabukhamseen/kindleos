@@ -2,7 +2,8 @@
 package.path = "kindleos.koplugin/?.lua;" .. package.path
 package.preload["gettext"] = function() return function(s) return s end end
 local flashes = 0
-package.preload["kindleos.repaint"] = function() return { full = function() flashes = flashes + 1 end } end
+local redraws = 0
+package.preload["kindleos.repaint"] = function() return { full = function() flashes = flashes + 1 end, redraw = function() redraws = redraws + 1 end } end
 local store = {}
 G_reader_settings = {
     readSetting = function(_, k) return store[k] end,
@@ -19,6 +20,7 @@ check("the terminal flashes every 40 updates by default", R.get("terminal").ever
 check("the calculator never flashes while in use by default", R.get("calculator").every, 0)
 R.opened("home"); check("opening flashes", flashes, 1)
 R.set("home", "open", false); R.opened("home"); check("no flash when switched off", flashes, 1)
+check("but the whole screen is still redrawn (no half-drawn screens)", redraws, 1)
 check("the setting is kept", R.get("home").open, false)
 check("other screens are not affected", R.get("library").open, true)
 flashes = 0

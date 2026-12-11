@@ -28,6 +28,7 @@ KPM_BIN=${KPM_BIN:-/var/local/kmc/bin/kpm}
 echo "KindleOS installer for: $HOST"
 echo "  will add: $KOREADER_DIR/plugins/kindleos.koplugin"
 echo "  will add: $DOCS_DIR/KindleOS.sh   (shows up as the book \"KindleOS\")"
+echo "  will add: $DOCS_DIR/KindleOS Safe Mode.sh   (the book \"KindleOS Safe Mode\": plain KOReader, for when KindleOS has a problem)"
 echo "  will add: $KOREADER_DIR/settings/kindleos_update.key   (your secret update key, so only YOUR updates install)"
 printf "Continue? [y/N] "
 read -r answer
@@ -48,6 +49,7 @@ tar -C "$HERE" -cf - kindleos.koplugin | $SSH "$HOST" "tar -C '$KOREADER_DIR/plu
 
 echo "== 3/5 copying the launcher book"
 sed "s|/mnt/us/koreader|$KOREADER_DIR|g" "$HERE/launcher/KindleOS.sh" | $SSH "$HOST" "cat > '$DOCS_DIR/KindleOS.sh' && chmod +x '$DOCS_DIR/KindleOS.sh'"
+sed "s|/mnt/us/koreader|$KOREADER_DIR|g" "$HERE/launcher/KindleOS Safe Mode.sh" | $SSH "$HOST" "cat > '$DOCS_DIR/KindleOS Safe Mode.sh' && chmod +x '$DOCS_DIR/KindleOS Safe Mode.sh'"
 
 echo "== 4/5 the update key"
 KEY_REMOTE="$KOREADER_DIR/settings/kindleos_update.key"
@@ -121,4 +123,4 @@ REMOTE
 fi
 
 echo "Done. On the Kindle home screen, look for the book \"KindleOS\" (it can take a minute to appear)."
-echo "To remove KindleOS later, delete: $KOREADER_DIR/plugins/kindleos.koplugin and $DOCS_DIR/KindleOS.sh"
+echo "To remove KindleOS later, delete: $KOREADER_DIR/plugins/kindleos.koplugin, $DOCS_DIR/KindleOS.sh and $DOCS_DIR/KindleOS Safe Mode.sh"

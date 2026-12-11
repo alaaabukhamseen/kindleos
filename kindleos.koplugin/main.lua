@@ -18,6 +18,7 @@ local function flag_path()
 end
 
 local opened_this_session = false
+local safe_notice_shown = false
 
 -- before the file browser or the library lists anything
 pcall(function() require("kindleos.formats").register() end)
@@ -25,8 +26,23 @@ pcall(function() require("kindleos.formats").register() end)
 function KindleOS:init()
     self.ui.menu:registerToMainMenu(self)
     pcall(function() require("kindleos.background").start() end)
-    -- only in the file browser, never while a book is open
-    if self.ui.document then return end
+    -- safe mode (the "KindleOS Safe Mode" book, or KindleOS did not finish opening last time): plain KOReader
+    local safe = nil
+    pcall(function() safe = require("kindleos.safe").state() end)
+    if safe then
+        if not self.ui.document and not safe_notice_shown then
+            safe_notice_shown = true
+            UIManager:nextTick(function() require("kindleos.safe").notice(function() self:openHome() end) end)
+        end
+        return
+    end
+    -- a book is open: give it the simple KindleOS menu (and nothing else of the home screen)
+    if self.ui.document then
+        pcall(function() require("kindleos.reader").attach(self.ui) end)
+        return
+    end
+    -- leaving for the Kindle's home screen: KOReader is closing, open nothing
+    if package.loaded["kindleos.kindle"] and package.loaded["kindleos.kindle"].exiting then return end
     -- a book opened from the Continue reading row was just closed: back to KindleOS, not the file browser
     local Home = package.loaded["kindleos.home"]
     if Home and Home.return_after_reading then
@@ -52,15 +68,54 @@ function KindleOS:init()
     end
     -- setting from the website: open KindleOS every time KOReader starts (once per run)
     if not want and not opened_this_session and G_reader_settings:isTrue("kindleos_open_on_start") then want = true end
+    -- KindleOS only (Settings > KindleOS): KOReader's file browser never shows; KindleOS opens on top of it every time
+    if G_reader_settings:nilOrTrue("kindleos_only") and not self.ui.kindleos_browse then
+        UIManager:nextTick(function() self:openHome() end)
+        opened_this_session = true
+        return
+    end
     if want and not opened_this_session then
         opened_this_session = true
         UIManager:nextTick(function() self:openHome() end)
     end
 end
 
---- The Kindle woke up from sleep: sync in the background if it is due.
+--- The Kindle goes to sleep: a PIN is asked again when it wakes up (if KindleOS is on screen).
+function KindleOS:onSuspend()
+    pcall(function() require("kindleos.pin").lock() end)
+end
+
+--- The Kindle woke up from sleep: ask the PIN if KindleOS is on screen; sync in the background if it is due.
 function KindleOS:onResume()
+    pcall(function()
+        local Pin = require("kindleos.pin")
+        if Pin.needed() and require("kindleos.home").visible() then
+            Pin.ask(function() end, function() require("kindleos.kindle").exit_to_kindle() end)
+        end
+    end)
     pcall(function() require("kindleos.background").on_resume() end)
+end
+
+--- Wi-Fi just connected: an unfinished download (cut off when Wi-Fi went away) is finished in the background.
+--- Not after you pressed Cancel, and at most once every 5 minutes. (Settings > Finish downloads when Wi-Fi comes back)
+local last_resume = 0
+function KindleOS:onNetworkConnected()
+    pcall(function()
+        if not require("kindleos.settings_ui").flag("kindleos_resume_on_wifi", true) then return end
+        if os.time() - last_resume < 300 then return end
+        local Sync = require("kindleos.sync")
+        if not Sync.is_configured() or Sync.last_cancelled() or not Sync.has_unfinished() then return end
+        last_resume = os.time()
+        UIManager:scheduleIn(3, function() -- let the connection settle first
+            local Home = package.loaded["kindleos.home"]
+            require("kindleos.sync_ui").run({ silent = true })
+            if Home then pcall(function()
+                for __, w in ipairs(UIManager._window_stack) do
+                    if w.widget and w.widget.name == "kindleos_home" then w.widget:refreshStatus() end
+                end
+            end) end
+        end)
+    end)
 end
 
 --- A book finished opening: clear the ghost of the screen before it.
@@ -69,10 +124,20 @@ function KindleOS:onReaderReady()
 end
 
 function KindleOS:openHome()
+    -- a PIN is set: ask first; giving up goes back to the Kindle
+    local Pin = require("kindleos.pin")
+    if Pin.needed() then
+        return Pin.ask(function() self:openHome() end, function() require("kindleos.kindle").exit_to_kindle() end)
+    end
+    local Safe = require("kindleos.safe")
+    Safe.starting() -- if KindleOS crashes before it is fine, the next start is in safe mode
     local Home = require("kindleos.home")
     local home = Home:new{}
     UIManager:show(home)
     require("kindleos.refresh").opened("home")
+    UIManager:scheduleIn(3, function() Safe.fine() end)
+    pcall(function() Safe.install_launcher() end) -- the "KindleOS Safe Mode" book next to the KindleOS book
+    pcall(function() require("kindleos.notices").on_home_open() end)
     -- once connected, sync by itself when KindleOS opens (unless switched off), but only if Wi-Fi is already on
     if G_reader_settings:nilOrTrue("kindleos_auto_sync") then
         UIManager:scheduleIn(1.5, function()

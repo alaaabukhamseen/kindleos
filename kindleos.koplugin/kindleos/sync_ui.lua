@@ -63,29 +63,13 @@ function UI.setup(on_saved)
     dialog:onShowKeyboard()
 end
 
---- Run a sync with on-screen progress. opts.silent: no messages unless something needs attention.
---- opts.after: called when it is finished (to refresh the screen).
-function UI.run(opts)
-    opts = opts or {}
-    local shown
-    local function say(text)
-        if opts.silent then return end
-        if shown then UIManager:close(shown) end
-        shown = InfoMessage:new{ text = text }
-        UIManager:show(shown)
-        UIManager:forceRePaint()
-    end
-    say(_("Syncing with your website..."))
-    local ran, result = pcall(Sync.run, function(p)
-        if p.stage == "file" then say(string.format(_("Downloading %d of %d:\n%s"), p.i, p.n, p.name)) end
-    end)
-    if shown then UIManager:close(shown) end
-    if not ran then -- never leave "Syncing..." on screen after an unexpected error
-        result = { ok = false, error = "Something unexpected went wrong: " .. tostring(result),
-            downloaded = {}, skipped = {}, failed = {}, applied = {}, later = {}, restart_needed = {}, notes = {} }
-    end
-
+--- After a sync: the summary, a re-pair offer, a restart question. Returns result.
+local function finished(result, opts)
     if opts.after then pcall(opts.after, result) end
+    if result.cancelled then
+        UIManager:show(InfoMessage:new{ text = table.concat(U.summary_lines(result), "\n"), timeout = 5 })
+        return result
+    end
     -- The website no longer accepts what this Kindle saved (for example it was switched to the no-password mode):
     -- if it can pair, show the code right away instead of just saying "wrong password".
     if result.refused and not opts.silent and not opts.no_repair then
@@ -105,7 +89,7 @@ function UI.run(opts)
         return result
     end
     local lines = U.summary_lines(result)
-    for _, n in ipairs(result.notes or {}) do lines[#lines + 1] = n end
+    for __, n in ipairs(result.notes or {}) do lines[#lines + 1] = n end
     UIManager:show(TextViewer:new{
         title = result.error and _("Sync did not work") or (result.ok and _("Sync done") or _("Sync finished with problems")),
         text = table.concat(lines, "\n"),
@@ -120,6 +104,42 @@ function UI.run(opts)
         })
     end
     return result
+end
+
+local function crashed(err)
+    return { ok = false, error = "Something unexpected went wrong: " .. tostring(err),
+        downloaded = {}, skipped = {}, failed = {}, applied = {}, later = {}, restart_needed = {}, notes = {} }
+end
+
+--- Run a sync. opts.silent: in the background, no messages unless something needs attention (returns the result).
+--- Otherwise it shows its progress with a Cancel button (see busy.lua). Returns the result either way.
+--- opts.after: called when it is finished (to refresh the screen).
+function UI.run(opts)
+    opts = opts or {}
+    if opts.silent then
+        local ran, result = pcall(Sync.run)
+        return finished(ran and result or crashed(result), opts)
+    end
+    local out
+    require("kindleos.busy").run(_("Syncing with your website..."), function(job)
+        local started, shown_at, from = nil, 0, 0
+        return Sync.run(function(p)
+            if p.stage == "file" then
+                started, shown_at, from = os.time(), os.time(), nil
+                local mb = p.size and p.size >= 1048576 and string.format(" (%.0f MB)", p.size / 1048576) or ""
+                job:say(string.format(_("Downloading %d of %d:\n%s%s"), p.i, p.n, p.name, mb))
+            elseif p.stage == "bytes" and os.time() - shown_at >= 2 then
+                -- every 2 seconds at most (each change repaints the e-ink screen)
+                shown_at = os.time()
+                from = from or p.done
+                job:say(string.format(_("Downloading %d of %d:\n%s\n\n%s"), p.i, p.n, p.name,
+                    U.progress_line(p.done, p.size, p.done - from, os.time() - started)))
+            end
+        end, job:poller())
+    end, function(ok, result)
+        out = finished(ok and result or crashed(result), opts)
+    end)
+    return out
 end
 
 --- One tap: sync now. If no website is connected yet, ask for it first and then sync.

@@ -73,6 +73,7 @@ local GITHUB_HEADERS = { ["User-Agent"] = "KindleOS-Kindle", ["Accept"] = "appli
 
 local function fetch_json(url, opts)
     opts.block, opts.total = opts.block or 20, opts.total or 60
+    opts.poll = opts.poll or Update._poll
     local code, _, chunks = Net.request(Sync.config(), "GET", url, opts)
     if code ~= 200 then return nil, code end
     local ok, doc = pcall(JSON.decode, table.concat(chunks))
@@ -130,13 +131,25 @@ local function check_website()
     return { state = state_of(info), info = info }
 end
 
---- Returns { state = "newer"|"same"|"older"|"none", info = {...} } or { error = "..." }.
-function Update.check()
-    local r = check_github()
-    if (r.error or r.state == "none") and Sync.is_configured() then
-        local w = check_website() -- backup route
-        if w.state and w.state ~= "none" then return w end
-    end
+--- What Update.check() and Update.install() say when the person pressed Cancel.
+Update.CANCELLED = "cancelled"
+
+--- Returns { state = "newer"|"same"|"older"|"none", info = {...} } or { error = "..." } or { cancelled = true }.
+--- poll(): true when the person pressed Cancel (see busy.lua).
+function Update.check(poll)
+    Update._poll = poll
+    local ok, r = pcall(function()
+        local r = check_github()
+        if poll and poll() then return { cancelled = true } end
+        if (r.error or r.state == "none") and Sync.is_configured() then
+            local w = check_website() -- backup route
+            if poll and poll() then return { cancelled = true } end
+            if w.state and w.state ~= "none" then return w end
+        end
+        return r
+    end)
+    Update._poll = nil
+    if not ok then error(r, 0) end
     return r
 end
 
@@ -169,7 +182,9 @@ local function all_files(root, rel, out)
 end
 
 --- progress(text) is called with short messages. Returns true, or false + reason (nothing was changed).
-function Update.install(info, progress)
+--- progress(text, final): final = true from the point where the update must not be stopped any more.
+--- poll(): true when the person pressed Cancel; only the download can be cancelled (nothing is changed then).
+function Update.install(info, progress, poll)
     progress = progress or function() end
     local valid, clean = core.check_info(info)
     if not valid then return false, "The update description is not valid (" .. tostring(clean) .. ")." end
@@ -213,9 +228,10 @@ function Update.install(info, progress)
     if not handle then return false, "I cannot write to " .. work .. " (" .. tostring(err) .. ")." end
     local cfg = Sync.config()
     local code = Net.request(cfg, "GET", info.url, { sink = ltn12.sink.file(handle), block = 30, total = 600,
-        anonymous = info.source == "github", headers = info.source == "github" and GITHUB_HEADERS or nil })
+        anonymous = info.source == "github", headers = info.source == "github" and GITHUB_HEADERS or nil, poll = poll })
     pcall(handle.close, handle)
     local function cleanup() os.remove(part); os.remove(zip_path); purge(stage) end
+    if poll and poll() then cleanup(); return false, Update.CANCELLED end
     if code ~= 200 then
         cleanup()
         return false, "The download failed (" .. (type(code) == "number" and ("error " .. code) or tostring(code)) .. ")."
@@ -230,8 +246,8 @@ function Update.install(info, progress)
     end
     os.rename(part, zip_path)
 
-    -- look inside
-    progress("Checking the update...")
+    -- look inside (from here on nothing may be stopped half way)
+    progress("Checking the update...", true)
     local reader = Archiver.Reader:new()
     if not reader:open(zip_path) then cleanup(); return false, "The update is not a readable zip file." end
     local entries = {}

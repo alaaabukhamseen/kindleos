@@ -125,12 +125,30 @@ function U.host_of(server)
 end
 
 --- Plain-language summary of a sync result, one line per item.
+--- "35 of 125 MB  -  1.8 MB/s  -  about 50 s left" (got_now: bytes in this sync so far, secs: time it took)
+function U.progress_line(done, size, got_now, secs)
+    local MB = 1048576
+    local line = string.format("%.0f of %.0f MB", done / MB, size / MB)
+    if size < 10 * MB then line = string.format("%.1f of %.1f MB", done / MB, size / MB) end
+    if secs and secs >= 2 and got_now and got_now > 0 then
+        local speed = got_now / secs
+        local left = (size - done) / speed
+        line = line .. string.format("  -  %.1f MB/s", speed / MB)
+        if left >= 90 then line = line .. string.format("  -  about %d min left", math.floor(left / 60 + 0.5))
+        else line = line .. string.format("  -  about %d s left", math.max(1, math.floor(left + 0.5))) end
+    end
+    return line
+end
+
 function U.summary_lines(r)
     local lines = {}
     local function add(s) lines[#lines + 1] = s end
     if r.error then
         add(r.error)
         return lines
+    end
+    if r.cancelled then
+        add("Stopped: you pressed Cancel. Finished files are kept; an unfinished download continues at the next sync.")
     end
     local n = #r.downloaded
     add(n == 0 and "No new files." or string.format("%d new file%s: %s%s", n, n == 1 and "" or "s",

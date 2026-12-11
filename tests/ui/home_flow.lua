@@ -74,8 +74,89 @@ H.step(0.2, function()
 end)
 H.step(0.2, function()
     local home = H.find("kindleos_home")
-    H.check("the home screen has 9 tiles (with Terminal, Tools, Weather and TV remote) and no Status tile", #home.tiles, 9)
+    H.check("the home screen has 12 tiles (with Settings, Jobman and KOReader) and no Status tile", #home.tiles, 12)
     for _, t in ipairs(home.tiles) do H.check("no tile is called Status", t.label ~= "Status", true) end
+    H.check("tile 10 is Settings", home.tiles[10].label, "Settings")
+    H.check("tile 11 is Jobman", home.tiles[11].label, "Jobman")
+    H.check("tile 12 is KOReader", home.tiles[12].label, "KOReader")
+    H.shot("05_home_12_tiles")
+end)
+H.step(0.3, function()
+    -- the X at the top goes straight back to the Kindle (KOReader closes) unless set to KOReader
+    local Kindle = require("kindleos.kindle")
+    local exited
+    Kindle.on_exit_for_tests = function(cmd) exited = { cmd = cmd } end
+    local Home = require("kindleos.home")
+    H.check("the X goes to the Kindle by default", Home.x_goes_to(), "kindle")
+    H.find("kindleos_home"):onCloseButton()
+    H.check("pressing X closes KOReader (back to the Kindle home)", exited ~= nil, true)
+    H.check("and KindleOS is gone", H.find("kindleos_home"), nil)
+    -- the Kindle's own Settings app opens a moment after KOReader closed
+    exited = nil
+    Kindle.open_app(Kindle.SETTINGS_APP)
+    H.check("opening the Kindle settings closes KOReader", exited ~= nil, true)
+    H.check("and asks the Kindle's app manager for its Settings", exited and exited.cmd, "lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.settings")
+    H.check("a strange app name is refused", Kindle.open_app("app://x; rm -rf /"), false)
+    -- Jobman is found in the Kindle's app list or KPM's package list
+    local apps = "app://com.lab126.booklet.home\napp://com.example.jobman\n"
+    H.check("Jobman found in the app list", (Kindle.find_jobman(function(c) return c:find("appreg") and apps or "" end) or {}).app, "app://com.example.jobman")
+    H.check("Jobman found in KPM's list", (Kindle.find_jobman(function(c) return c:find("kpm") and "koreader 2026.07\njobman 1.2\n" or "" end) or {}).kpm, "jobman")
+    H.check("no Jobman: nil", Kindle.find_jobman(function() return "" end), nil)
+    -- set to KOReader: the X only closes KindleOS
+    G_reader_settings:saveSetting("kindleos_x_goes_to", "koreader")
+    exited = nil
+    local home = Home:new{}
+    UIManager:show(home)
+    home:onCloseButton()
+    H.check("set to KOReader: X does not close KOReader", exited, nil)
+    G_reader_settings:delSetting("kindleos_x_goes_to")
+    Kindle.on_exit_for_tests = nil
+    UIManager:show(Home:new{}) -- back to the home screen for the steps after this
+end)
+H.step(0.3, function()
+    -- PIN: stored only as a salted hash; wrong tries; a wait after too many
+    local Pin = require("kindleos.pin")
+    H.check("no PIN at first", Pin.is_set(), false)
+    H.check("a PIN must be 4 to 8 digits", Pin.valid("12") or Pin.valid("12a4") or Pin.valid("123456789"), false)
+    H.check("setting a PIN works", Pin.set("2468"), true)
+    local f = io.open(require("datastorage"):getSettingsDir() .. "/kindleos_pin.lua"); local txt = f:read("*a"); f:close()
+    H.check("the PIN itself is not on disk", txt:find("2468", 1, true), nil)
+    Pin.lock()
+    H.check("after sleep it is needed again", Pin.needed(), true)
+    H.check("a wrong PIN is refused", (Pin.check("1111")), false)
+    H.check("the right PIN unlocks", (Pin.check("2468")), true)
+    Pin.lock()
+    for _ = 1, Pin.MAX_TRIES do Pin.check("0000") end
+    H.check("too many wrong tries: a wait", Pin.wait_left() > 0, true)
+    H.check("even the right PIN waits", (Pin.check("2468")), false)
+    Pin.remove()
+    H.check("PIN removed", Pin.is_set(), false)
+    -- KindleOS asks for it when it opens
+    Pin.set("1357"); Pin.lock()
+    local KO = require("kindleos.pin")
+    require("kindleos.home") -- (loaded)
+    local plugin_open = function() require("kindleos.pin").ask(function() end, function() end) end
+    plugin_open()
+    H.check("a PIN box is shown", H.find("kindleos_pin") ~= nil, true)
+    H.shot("06_pin")
+    UIManager:close(H.find("kindleos_pin"))
+    KO.remove()
+end)
+H.step(0.3, function()
+    -- the Settings screen
+    require("kindleos.settings_ui").open{}
+end)
+H.step(0.4, function()
+    local d = H.find("kindleos_settings")
+    H.check("Settings opens", d ~= nil, true)
+    local texts = {}
+    for _, r in ipairs(d and d.buttons or {}) do texts[#texts + 1] = r[1].text end
+    local all = table.concat(texts, "|")
+    for _, want in ipairs({ "Wi-Fi and network", "Screen", "Reading", "Sleep and power", "Language and time", "Storage", "Security", "KindleOS", "Apps (Jobman, Kindle settings)", "About this Kindle" }) do
+        H.check("Settings has " .. want, all:find(want, 1, true) ~= nil, true)
+    end
+    H.shot("07_settings")
+    UIManager:close(d)
 end)
 H.step(0.4, function()
     -- swipe down from the top edge: the status panel appears; a tap closes it

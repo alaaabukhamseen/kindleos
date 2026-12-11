@@ -46,6 +46,7 @@ end
 function Dashboard.open(stats_path)
     local s = Dashboard:new{ stats_path = stats_path }
     UIManager:show(s)
+    require("kindleos.refresh").opened("other") -- (the whole screen, not only the corner that was tapped)
     return s
 end
 

@@ -131,7 +131,17 @@ H.step(0.8, function()
     local n = 0; for _ in log_text():gmatch("KEY 19 3") do n = n + 1 end
     H.check("and it stopped after release", n, held_n)
     -- the live keyboard sends each key at once
+    -- the keyboard fills the whole screen with one full flash (it used to show only the corner around the button)
+    local fulls = 0
+    local real_dirty = UIManager.setDirty
+    UIManager.setDirty = function(self, w, mode, ...) if w == "all" and mode == "full" then fulls = fulls + 1 end return real_dirty(self, w, mode, ...) end
+    local Repaint = require("kindleos.repaint")
+    local real_full = Repaint.full
+    Repaint.full = function(delay) fulls = fulls + 1 end
     local KB = require("kindleos.tv.keyboard_screen").open(screen)
+    Repaint.full = real_full
+    UIManager.setDirty = real_dirty
+    H.check("opening the TV keyboard asks for a full-screen flash", fulls >= 1, true)
     kb = KB
     KB:type("q"); KB:type(" "); KB:delete(); KB:enter()
 end)

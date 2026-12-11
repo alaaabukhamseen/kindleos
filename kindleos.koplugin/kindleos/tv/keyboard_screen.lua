@@ -9,7 +9,7 @@ local Geom = require("ui/geometry")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local RB = require("kindleos.tv.button")
 local TextWidget = require("ui/widget/textwidget")
-local TitleBar = require("ui/widget/titlebar")
+local TitleBar = require("kindleos.uikit").TitleBar -- (with a Back arrow)
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
@@ -24,6 +24,8 @@ local ROWS = { "1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm" }
 function KeyboardScreen.open(owner)
     local s = KeyboardScreen:new{ owner = owner }
     UIManager:show(s)
+    -- the whole keyboard, with one full flash so nothing of the remote stays behind it (Settings > Screen refresh > TV remote)
+    require("kindleos.refresh").opened("tv")
     return s
 end
 
