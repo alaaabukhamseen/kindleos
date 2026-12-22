@@ -26,7 +26,28 @@ function N.take_whats_new()
     return w
 end
 
+--- The version changed without the Update button (installer, SSH): use the notes that ship with KindleOS.
+function N.note_version()
+    local now = require("kindleos.version")
+    local seen = G_reader_settings:readSetting("kindleos_seen_version")
+    if seen == now then return end
+    G_reader_settings:saveSetting("kindleos_seen_version", now)
+    local w = G_reader_settings:readSetting("kindleos_whats_new")
+    local mine = require("kindleos.changes")[now]
+    if seen and mine and not (type(w) == "table" and w.version == now) then N.remember_update(now, mine) end
+end
+
+--- Settings > KindleOS > What's new: the page again, any time.
+function N.open_whats_new()
+    local now = require("kindleos.version")
+    local w = G_reader_settings:readSetting("kindleos_whats_new")
+    local text = type(w) == "table" and w.version == now and w.notes ~= "" and w.notes or require("kindleos.changes")[now]
+    UIManager:show(TextViewer:new{ name = "kindleos_whats_new", title = string.format(_("What's new in KindleOS %s"), now),
+        text = text or _("This update has no notes.") })
+end
+
 function N.show_whats_new()
+    N.note_version()
     local w = N.take_whats_new()
     if not w then return false end
     local text = w.notes ~= "" and w.notes or _("This update has no notes.")

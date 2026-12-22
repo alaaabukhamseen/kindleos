@@ -39,6 +39,7 @@ function KindleOS:init()
     -- a book is open: give it the simple KindleOS menu (and nothing else of the home screen)
     if self.ui.document then
         pcall(function() require("kindleos.reader").attach(self.ui) end)
+        pcall(function() require("kindleos.firstseen").attach(self.ui) end)
         return
     end
     -- leaving for the Kindle's home screen: KOReader is closing, open nothing
@@ -85,6 +86,16 @@ function KindleOS:init()
         UIManager:nextTick(function() self:openHome() end)
     end
 end
+
+--- The charger was connected or disconnected: notice charging that does not work.
+local last_plug
+local function plug(state)
+    if last_plug == state then return end -- every copy of the plugin hears the same event
+    last_plug = state
+    pcall(function() require("kindleos.power").plug_event(state) end)
+end
+function KindleOS:onCharging() plug(true) end
+function KindleOS:onNotCharging() plug(false) end
 
 --- The Kindle goes to sleep: a PIN is asked again when it wakes up (if KindleOS is on screen).
 function KindleOS:onSuspend()
@@ -145,6 +156,8 @@ function KindleOS:openHome()
     UIManager:scheduleIn(3, function() Safe.fine() end)
     pcall(function() Safe.install_launcher() end) -- the "KindleOS Safe Mode" book next to the KindleOS book
     pcall(function() require("kindleos.notices").on_home_open() end)
+    pcall(function() require("kindleos.power").guard() end)
+    pcall(function() require("kindleos.bin").purge() end)
     -- once connected, sync by itself when KindleOS opens (unless switched off), but only if Wi-Fi is already on
     if G_reader_settings:nilOrTrue("kindleos_auto_sync") then
         UIManager:scheduleIn(1.5, function()

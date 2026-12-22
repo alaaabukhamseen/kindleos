@@ -61,8 +61,20 @@ function Safe.notice(open_kindleos)
     local text = why == "crashed"
         and _("Safe mode\n\nKindleOS did not finish opening last time, so plain KOReader opened instead. Your books and settings are untouched.\n\nOpen KindleOS now? If it keeps happening, update KindleOS or tell the person who helps you with it.")
         or _("Safe mode\n\nKindleOS is off for this start (you opened KindleOS Safe Mode). Your books and settings are untouched.\n\nOpen KindleOS now? Next time, the normal KindleOS book opens it as usual.")
+    -- an update that broke KindleOS: the way back must not need KindleOS to open
+    local extra
+    pcall(function()
+        local Update = require("kindleos.update")
+        local previous = why == "crashed" and Update.backup_version()
+        if not previous then return end
+        extra = { { {
+            text = string.format(_("Go back to version %s"), previous),
+            callback = function() require("kindleos.update_ui").rollback() end,
+        } } }
+    end)
     UIManager:show(ConfirmBox:new{
         name = "kindleos_safe",
+        other_buttons = extra,
         text = text,
         ok_text = _("Open KindleOS"),
         cancel_text = _("Stay in KOReader"),

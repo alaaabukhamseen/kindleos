@@ -367,6 +367,17 @@ function Sync.forget_book(path, size)
     s:flush()
 end
 
+--- A book came back out of the bin: it is wanted again.
+function Sync.remember_book(path)
+    local folder, name = path:match("/KindleOS Library/([^/]+)/([^/]+)$")
+    if not (folder and SHELF_OF[folder]) then return end
+    local s = store()
+    local removed = s:readSetting("removed") or {}
+    removed[SHELF_OF[folder] .. "/" .. name] = nil
+    s:saveSetting("removed", removed)
+    s:flush()
+end
+
 --- Was this website file removed here? f.added (when it was uploaded) later than the removal means: send it again.
 --- offset = website clock minus Kindle clock, so a Kindle with a wrong date still compares correctly.
 local function was_removed(removed, f, offset)
@@ -429,6 +440,7 @@ local function send_report(cfg, r)
         local u = util.diskUsage(Sync.library_dir():match("^(.*)/[^/]*$") or "/")
         if u.available then body.free_mb = u.available / 1048576 end
     end)
+    pcall(function() body.crash = require("kindleos.crash").latest() end)
     local ok, text = pcall(JSON.encode, body)
     if not ok then return end
     local code = request(cfg, "POST", cfg.server .. "/api/sync/report", { body = text, block = 15, total = 30 })

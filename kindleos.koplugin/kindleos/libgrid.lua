@@ -428,7 +428,7 @@ function Grid:bookMenu(e)
             { { text = _("Delete"), callback = function()
                 UIManager:close(dialog)
                 UIManager:show(ConfirmBox:new{
-                    text = string.format(_("Delete \"%s\" from this Kindle?\n\nThis cannot be undone."), name),
+                    text = string.format(_("Delete \"%s\" from this Kindle?\n\nIt waits 7 days in the bin (Settings > Storage)."), name),
                     ok_text = _("Delete"),
                     ok_callback = function()
                         local ok, why = BookFile.delete(path)
@@ -459,7 +459,7 @@ function Grid:deleteSelected()
     local paths = self:selectedPaths()
     if #paths == 0 then return end
     UIManager:show(ConfirmBox:new{
-        text = string.format(_("Delete %d books from this Kindle?\n\nThis cannot be undone."), #paths),
+        text = string.format(_("Delete %d books from this Kindle?\n\nIt waits 7 days in the bin (Settings > Storage)."), #paths),
         ok_text = _("Delete"),
         ok_callback = function()
             local BookFile = require("kindleos.bookfile")

@@ -70,6 +70,7 @@ function Background.start()
     if started then return end
     started = true
     local function tick()
+        pcall(function() require("kindleos.power").guard() end)
         Background.maybe_sync()
         UIManager:scheduleIn(20 * 60, tick)
     end
@@ -78,7 +79,10 @@ end
 
 --- The Kindle woke up: give Wi-Fi a moment to come back, then check.
 function Background.on_resume()
-    UIManager:scheduleIn(25, function() Background.maybe_sync() end)
+    UIManager:scheduleIn(25, function()
+        pcall(function() require("kindleos.power").guard() end)
+        Background.maybe_sync()
+    end)
 end
 
 return Background

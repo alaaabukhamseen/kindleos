@@ -62,15 +62,14 @@ function B.move(path, dir)
     return dest
 end
 
---- Delete a book for good (and its reading position). Returns true or nil + reason.
+--- Delete a book: it goes to the bin with its reading position. Returns true or nil + reason.
 function B.delete(path)
     if lfs.attributes(path, "mode") ~= "file" then return nil, "The book is not there any more." end
     local size = lfs.attributes(path, "size")
-    local ok, err = os.remove(path)
-    if not ok then return nil, "Could not delete: " .. tostring(err) end
+    local ok, err = require("kindleos.bin").put(path, size)
+    if not ok then return nil, err end
     forget(path, size)
     each(function() require("ui/widget/booklist").resetBookInfoCache(path) end)
-    each(function() require("docsettings").updateLocation(path) end) -- removes the .sdr folder
     each(function() require("readhistory"):fileDeleted(path) end)
     each(function() require("readcollection"):removeItem(path) end)
     return true

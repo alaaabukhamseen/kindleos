@@ -100,6 +100,7 @@ function S.open_wifi()
                 set_flag("kindleos_resume_on_wifi", not flag("kindleos_resume_on_wifi", true)); again()
             end),
             row(_("Website connection") .. "  ›", function() close(); require("kindleos.sync_ui").open() end),
+            row(_("Why can't I connect?") .. "  ›", function() close(); require("kindleos.netcheck").open() end),
         }
     end)
 end
@@ -221,6 +222,8 @@ function S.open_storage()
         return {
             row(free, function() end),
             row(_("Biggest books (delete from here)") .. "  ›", function() close(); S.biggest_books() end),
+            row(_("Finished books and copies") .. "  ›", function() close(); require("kindleos.storage_ui").open_cleaner() end),
+            row(_("Bin (deleted books)") .. "  ›", function() close(); require("kindleos.storage_ui").open_bin() end),
         }
     end)
 end
@@ -273,6 +276,10 @@ function S.open_kindleos()
         rows[#rows + 1] = row(_("Tell me when an update is out") .. ": " .. on_off(flag("kindleos_update_notice", true)), function()
             set_flag("kindleos_update_notice", not flag("kindleos_update_notice", true)); again()
         end)
+        rows[#rows + 1] = row(_("Wi-Fi off when the battery is low") .. ": " .. on_off(flag("kindleos_battery_guard", true)), function()
+            set_flag("kindleos_battery_guard", not flag("kindleos_battery_guard", true)); again()
+        end)
+        rows[#rows + 1] = row(_("What's new") .. "  ›", function() close(); require("kindleos.notices").open_whats_new() end)
         rows[#rows + 1] = row(_("Update KindleOS") .. "  ›", function() close(); require("kindleos.update_ui").open() end)
         return rows
     end)
@@ -363,7 +370,7 @@ function S.biggest_books()
         rows[#rows + 1] = { { text = string.format("%s  (%.0f MB)", f.title, (f.size or 0) / 1048576), callback = function()
             UIManager:close(d)
             UIManager:show(ConfirmBox:new{
-                text = string.format(_("Delete \"%s\" from this Kindle?\n\nThis cannot be undone."), f.title),
+                text = string.format(_("Delete \"%s\" from this Kindle?\n\nIt waits 7 days in the bin (Settings > Storage)."), f.title),
                 ok_text = _("Delete"),
                 ok_callback = function()
                     local ok, why = require("kindleos.bookfile").delete(f.path)
