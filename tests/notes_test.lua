@@ -2,13 +2,34 @@ package.path = "kindleos.koplugin/?.lua;" .. package.path
 -- only the pure rules (merge, clean) are tested here; the sync and the screens run inside KOReader (tests/ui/notes_flow.lua)
 package.preload["datastorage"] = function() return { getSettingsDir = function() return "/tmp" end } end
 package.preload["json"] = function() return { encode = function() return "" end, decode = function() return {} end } end
-package.preload["luasettings"] = function() return {} end
+local stored
+local store = {
+    readSetting = function() return stored end,
+    saveSetting = function(_, _, list) stored = list end,
+    flush = function() end,
+}
+package.preload["luasettings"] = function() return { open = function() return store end } end
 package.preload["kindleos.net"] = function() return {} end
 local N = require("kindleos.notes")
 local failures, checks = 0, 0
 local function check(name, got, want)
     checks = checks + 1
-    if got ~= want then failures = failures + 1; print(string.format("FAIL %s: got %s, want %s", name, tostring(got), tostring(want))) end
+    if got ~= want then failures = failures + 1; local clock = os.time
+os.time = function() return 1800000000 end
+local first = N.put(nil, "first")
+N.put(first.id, "edited")
+check("same-second edit persists", N.list()[1].text, "edited")
+check("same-second delete wins", N.remove(first.id), true)
+check("edited note is gone", #N.list(), 0)
+local too_long = ("a"):rep(N.MAX_TEXT + 1)
+check("oversize save refused", N.put(nil, too_long), nil)
+stored = N.merge({}, many, 1000)
+local last_id = stored[#stored].id
+check("301st note refused", N.put(nil, "another"), nil)
+check("oldest note retained", N.list()[N.MAX_NOTES].id, last_id)
+check("existing note still editable when full", N.put(last_id, "revised").text, "revised")
+os.time = clock
+print(string.format("FAIL %s: got %s, want %s", name, tostring(got), tostring(want))) end
 end
 local a = { id = "note-aaaa", title = "A", text = "old", updated = 100 }
 local m = N.merge({ a }, { { id = "note-aaaa", title = "A", text = "newer", updated = 200 }, { id = "note-bbbb", title = "B", text = "", updated = 50 } }, 1000)

@@ -517,9 +517,9 @@ end
 function Terminal:sendToWebsite(text)
     local Notification = require("ui/widget/notification")
     local Share = require("kindleos.term.share")
-    local note, trimmed = Share.save(text)
+    local note, trimmed, reason = Share.save(text)
     if not note then
-        UIManager:show(InfoMessage:new{ text = _("There is nothing to send."), timeout = 3 })
+        UIManager:show(InfoMessage:new{ text = _(reason or "There is nothing to send."), timeout = 3 })
         return
     end
     local extra = trimmed and ("\n" .. _("It was too long: only the last part was kept.")) or ""

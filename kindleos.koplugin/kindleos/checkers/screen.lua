@@ -248,6 +248,7 @@ function Checkers:onUndo()
     self.pos, self.board.last = entry.pos, entry.last
     self:clearSelection()
     self:refresh()
+    self:maybeComputerMove() -- if it is the computer's turn again, let it play
 end
 
 function Checkers:start(mode, level, human)

@@ -26,13 +26,23 @@ function UI.edit(note, on_done)
     } }
     if note then
         table.insert(buttons[1], { text = _("Delete"), callback = function()
-            Notes.remove(note.id)
-            UIManager:close(dialog)
-            if on_done then on_done() end
+            UIManager:show(require("ui/widget/confirmbox"):new{
+                text = _("Delete this note?"),
+                ok_text = _("Delete"),
+                ok_callback = function()
+                    Notes.remove(note.id)
+                    UIManager:close(dialog)
+                    if on_done then on_done() end
+                end,
+            })
         end })
     end
     table.insert(buttons[1], { text = _("Save"), is_enter_default = false, callback = function()
-        Notes.put(note and note.id, dialog:getInputText())
+        local saved, reason = Notes.put(note and note.id, dialog:getInputText())
+        if not saved then
+            UIManager:show(require("ui/widget/infomessage"):new{ text = _(reason or "Could not save this note.") })
+            return
+        end
         UIManager:close(dialog)
         if on_done then on_done() end
     end })

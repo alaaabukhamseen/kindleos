@@ -7,6 +7,11 @@ local B = {}
 
 local function each(fn) pcall(fn) end
 
+-- tell the sync that this book left its place on purpose
+local function forget(path, size)
+    each(function() require("kindleos.sync").forget_book(path, size) end)
+end
+
 --- The name a rename would give: the extension is kept when it is left out. Returns name or nil + reason.
 function B.new_name(old_path, typed)
     if type(typed) ~= "string" then return nil, "no name" end
@@ -28,8 +33,10 @@ function B.rename(path, typed)
     local dest = dir .. "/" .. name
     if dest == path then return path end
     if lfs.attributes(dest, "mode") then return nil, "A file with this name is already there." end
+    local size = lfs.attributes(path, "size")
     local ok, err = os.rename(path, dest)
     if not ok then return nil, "Could not rename: " .. tostring(err) end
+    forget(path, size)
     each(function() require("docsettings").updateLocation(path, dest) end)
     each(function() require("readhistory"):updateItem(path, dest) end)
     each(function() require("readcollection"):updateItem(path, dest) end)
@@ -44,8 +51,10 @@ function B.move(path, dir)
     if dest == path then return path end
     if lfs.attributes(dest, "mode") then return nil, "A file with this name is already there." end
     require("util").makePath(dir)
+    local size = lfs.attributes(path, "size")
     local ok, err = os.rename(path, dest)
     if not ok then return nil, "Could not move: " .. tostring(err) end
+    forget(path, size)
     each(function() require("docsettings").updateLocation(path, dest) end)
     each(function() require("readhistory"):updateItem(path, dest) end)
     each(function() require("readcollection"):updateItem(path, dest) end)
@@ -56,8 +65,10 @@ end
 --- Delete a book for good (and its reading position). Returns true or nil + reason.
 function B.delete(path)
     if lfs.attributes(path, "mode") ~= "file" then return nil, "The book is not there any more." end
+    local size = lfs.attributes(path, "size")
     local ok, err = os.remove(path)
     if not ok then return nil, "Could not delete: " .. tostring(err) end
+    forget(path, size)
     each(function() require("ui/widget/booklist").resetBookInfoCache(path) end)
     each(function() require("docsettings").updateLocation(path) end) -- removes the .sdr folder
     each(function() require("readhistory"):fileDeleted(path) end)

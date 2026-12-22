@@ -41,7 +41,6 @@ end)
 H.step(0.2, function()
     -- edit on the Kindle, then sync: the website gets the new text
     local mine = find_note(Notes.list(), "Buy milk\nand eggs")
-    os.execute("sleep 1") -- the edit must be newer than the first save (times are whole seconds)
     Notes.put(mine.id, "Buy milk, eggs and bread")
     local r = Sync.run()
     H.check("second sync works", r.error, nil)
@@ -99,6 +98,8 @@ H.step(0.4, function()
     for _, b in ipairs(dialog.buttons[1]) do if b.text == "Delete" then del = b end end
     H.check("an existing note can be deleted from the editor", del ~= nil, true)
     del.callback()
+    H.check("delete asks first", find_note(Notes.list(), "Typed in the editor") ~= nil, true)
+    UIManager:getTopmostVisibleWidget().ok_callback()
     H.check("it is gone", find_note(Notes.list(), "Typed in the editor"), nil)
     -- the swipe panel works over the notes screen too
     H.check("a swipe from the top shows the status panel", menu:onSwipe(nil, { direction = "south", pos = { y = 30 } }), true)

@@ -88,6 +88,20 @@ function Job:poller()
     return function() return self:cancelled() end
 end
 
+--- A message with Cancel for work that is already running (close it with job:close()).
+function Busy.start(text)
+    local job = setmetatable({ text = text, can_cancel = true, last_look = time.now() }, Job)
+    job:_show()
+    UIManager:preventStandby()
+    return job
+end
+
+function Job:close()
+    UIManager:allowStandby()
+    if self.widget then UIManager:close(self.widget); self.widget = nil end
+    UIManager:forceRePaint()
+end
+
 function Busy.run(text, task, done)
     local job = setmetatable({ text = text, can_cancel = true, last_look = time.now() }, Job)
     job:_show()

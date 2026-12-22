@@ -78,7 +78,9 @@ function WheelView:paintTo(bb, x, y)
         local lr = r * (n > 6 and 0.68 or 0.6)
         local lx, ly = cx + math.sin(mid) * lr, cy - math.cos(mid) * lr
         local label = s.active[i]
-        if #label > 10 then label = label:sub(1, 9) .. "…" end
+        local letters = {}
+        for ch in label:gmatch("[%z\1-\127\194-\244][\128-\191]*") do letters[#letters + 1] = ch end
+        if #letters > 10 then label = table.concat(letters, "", 1, 9) .. "…" end
         local size = RenderText:sizeUtf8Text(0, w, face, label, false, true)
         RenderText:renderUtf8Text(bb, math.floor(lx - size.x / 2), math.floor(ly + (size.y_bottom - size.y_top) / 2 - size.y_bottom / 2 + Screen:scaleBySize(6)), face, label, false, true, Blitbuffer.COLOR_BLACK)
     end

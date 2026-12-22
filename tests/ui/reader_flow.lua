@@ -50,7 +50,7 @@ H.step(0.8, function()
     H.check("a tap in the middle shows the KindleOS menu", m ~= nil, true)
     H.check("KOReader's own menu is not shown", reader().menu.menu_container == nil or not reader().menu.menu_container.show_parent, true)
     H.check("the menu says where you are", m and tostring(m.title):find("Page %d+ of %d+") ~= nil, true)
-    H.check("first row: My library, KindleOS, Kindle home", m and (m.buttons[1][1].text:find("My library", 1, true) and m.buttons[1][2].text .. "|" .. m.buttons[1][3].text), "KindleOS|Kindle home")
+    H.check("first row: My library, KindleOS, Kindle home", m and (m.buttons[1][1].text:find("My library", 1, true) and m.buttons[1][2].text .. "|" .. m.buttons[1][3].text), "Back to KindleOS|Kindle home")
     H.shot("reader_menu_text")
     local before = reader().font.configurable.font_size
     m.buttons[2][2].callback() -- A+

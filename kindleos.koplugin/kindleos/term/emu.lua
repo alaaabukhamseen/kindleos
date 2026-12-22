@@ -254,9 +254,9 @@ local function csi(self, final)
     elseif c == "G" or c == "`" then self.wrap_next = false; self.cx = clamp(p(self, 1, 1), 1, self.cols)
     elseif c == "H" or c == "f" then goto_xy(self, p(self, 2, 1), p(self, 1, 1))
     elseif c == "d" then goto_xy(self, self.cx, p(self, 1, 1))
-    elseif c == "I" then for _ = 1, p(self, 1, 1) do self:tab() end
+    elseif c == "I" then for _ = 1, math.min(p(self, 1, 1), self.cols) do self:tab() end
     elseif c == "Z" then
-        for _ = 1, p(self, 1, 1) do
+        for _ = 1, math.min(p(self, 1, 1), self.cols) do
             repeat self.cx = self.cx - 1 until self.cx <= 1 or self.tabs[self.cx]
             self.cx = math.max(1, self.cx)
         end
@@ -307,7 +307,7 @@ local function csi(self, final)
     elseif c == "S" then scroll_up(self, p(self, 1, 1), self.top, self.bot, self.top == 1)
     elseif c == "T" then scroll_down(self, p(self, 1, 1), self.top, self.bot)
     elseif c == "b" then
-        if self.last_char then for _ = 1, p(self, 1, 1) do put(self, self.last_char) end end
+        if self.last_char then for _ = 1, math.min(p(self, 1, 1), self.cols * self.rows) do put(self, self.last_char) end end
     elseif c == "m" then sgr(self)
     elseif c == "r" then
         local t, b = p(self, 1, 1), p(self, 2, self.rows)
@@ -479,9 +479,13 @@ end
 function Emu:resize(cols, rows)
     cols, rows = math.max(2, cols), math.max(1, rows)
     if cols == self.cols and rows == self.rows then return end
+    local function widen(row)
+        for x = #row.ch + 1, cols do row.ch[x] = " "; row.at[x] = 0 end
+    end
+    for _, row in ipairs(self.sb) do widen(row) end -- the lines you can scroll back to need the new width too
     local function fit(screen, cy, keep_sb)
         for _, row in ipairs(screen) do
-            for x = #row.ch + 1, cols do row.ch[x] = " "; row.at[x] = 0 end
+            widen(row)
             for x = #row.ch, cols + 1, -1 do row.ch[x] = nil; row.at[x] = nil end
         end
         while #screen > rows do

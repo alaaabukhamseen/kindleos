@@ -117,7 +117,15 @@ end
 function UI.run(opts)
     opts = opts or {}
     if opts.silent then
-        local ran, result = pcall(Sync.run)
+        -- silent until a file has to be downloaded: then say so, with Cancel (the screen cannot react otherwise)
+        local job
+        local ran, result = pcall(Sync.run, function(p)
+            if p.stage == "file" then
+                local text = string.format(_("Downloading %d of %d:\n%s"), p.i, p.n, p.name)
+                if job then job:say(text) else job = require("kindleos.busy").start(text) end
+            end
+        end, function() return job ~= nil and job:cancelled() end)
+        if job then job:close() end
         return finished(ran and result or crashed(result), opts)
     end
     local out

@@ -4,7 +4,7 @@
 -- Forgot the PIN? Connect the Kindle to a computer by USB and delete koreader/settings/kindleos_pin.lua.
 -- (This locks KindleOS. For a lock on the whole Kindle, use the Kindle's own Settings > Device Options > Passcode.)
 local DataStorage = require("datastorage")
-local InputDialog = require("ui/widget/inputdialog")
+local ButtonDialog = require("ui/widget/buttondialog")
 local InfoMessage = require("ui/widget/infomessage")
 local LuaSettings = require("luasettings")
 local UIManager = require("ui/uimanager")
@@ -75,84 +75,71 @@ function Pin.needed() return Pin.is_set() and not Pin.unlocked end
 --- The Kindle went to sleep: ask again next time.
 function Pin.lock() if Pin.is_set() then Pin.unlocked = false end end
 
---- Ask for the PIN. on_ok() when right; on_cancel() when the person gives up (KindleOS then closes).
-function Pin.ask(on_ok, on_cancel, message)
-    if not Pin.needed() then return on_ok() end
+-- Keep PIN entry separate from the system keyboard, including paste and text prediction.
+local function keypad(prompt, action, submit, cancel)
+    local digits = ""
     local dialog
-    local function try()
-        local entered = dialog:getInputText()
-        local ok, why = Pin.check(entered)
-        if ok then
-            UIManager:close(dialog)
-            return on_ok()
-        end
-        UIManager:close(dialog)
-        local text = _("Wrong PIN. Try again.")
-        if why == "wait" or Pin.wait_left() > 0 then
-            text = string.format(_("Too many wrong PINs. Wait %d seconds."), Pin.wait_left())
-        end
-        Pin.ask(on_ok, on_cancel, text)
+    local function title()
+        return prompt .. "\n" .. (#digits == 0 and "—" or ("●"):rep(#digits))
     end
-    dialog = InputDialog:new{
-        name = "kindleos_pin",
-        title = _("KindleOS is locked"),
-        description = message or _("Type your PIN."),
-        input_type = "number",
-        text_type = "password",
-        buttons = { {
-            { text = _("Cancel"), id = "close", callback = function()
+    local function key(digit)
+        return { text = digit, callback = function()
+            if #digits < 8 then
+                digits = digits .. digit
+                dialog:setTitle(title())
+            end
+        end }
+    end
+    dialog = ButtonDialog:new{
+        name = "kindleos_pin", title = title(), title_align = "center",
+        dismissable = false, modal = true,
+        buttons = {
+            { key("1"), key("2"), key("3") },
+            { key("4"), key("5"), key("6") },
+            { key("7"), key("8"), key("9") },
+            { { text = _("Cancel"), callback = function()
                 UIManager:close(dialog)
-                if on_cancel then on_cancel() end
-            end },
-            { text = _("Unlock"), is_enter_default = true, callback = try },
-        } },
+                if cancel then cancel() end
+            end }, key("0"), { text = "⌫", callback = function()
+                digits = digits:sub(1, -2)
+                dialog:setTitle(title())
+            end } },
+            { { text = action, callback = function()
+                if not Pin.valid(digits) then
+                    UIManager:show(InfoMessage:new{ text = _("Enter 4 to 8 digits."), timeout = 2 })
+                    return
+                end
+                UIManager:close(dialog)
+                submit(digits)
+            end } },
+        },
     }
     UIManager:show(dialog)
-    dialog:onShowKeyboard()
 end
 
---- Set or change the PIN: type it twice.
+function Pin.ask(on_ok, on_cancel, message)
+    if not Pin.needed() then return on_ok() end
+    keypad(message or _("Enter your KindleOS PIN"), _("Unlock"), function(entered)
+        if Pin.check(entered) then return on_ok() end
+        local left = Pin.wait_left()
+        Pin.ask(on_ok, on_cancel, left > 0
+            and string.format(_("Too many tries. Wait %d seconds."), left)
+            or _("Wrong PIN. Try again."))
+    end, on_cancel)
+end
+
 function Pin.choose(on_done)
-    local first
-    local dialog
-    dialog = InputDialog:new{
-        title = first and _("Type the new PIN again") or _("New PIN (4 to 8 digits)"),
-        input_type = "number",
-        text_type = "password",
-        buttons = { {
-            { text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end },
-            { text = _("Next"), is_enter_default = true, callback = function()
-                local a = dialog:getInputText()
-                UIManager:close(dialog)
-                if not Pin.valid(a) then
-                    return UIManager:show(InfoMessage:new{ text = _("A PIN is 4 to 8 digits."), timeout = 3 })
-                end
-                local again
-                again = InputDialog:new{
-                    title = _("Type the new PIN again"),
-                    input_type = "number",
-                    text_type = "password",
-                    buttons = { {
-                        { text = _("Cancel"), id = "close", callback = function() UIManager:close(again) end },
-                        { text = _("Save"), is_enter_default = true, callback = function()
-                            local b = again:getInputText()
-                            UIManager:close(again)
-                            if a ~= b then
-                                return UIManager:show(InfoMessage:new{ text = _("The two PINs were different. Nothing was changed."), timeout = 3 })
-                            end
-                            Pin.set(a)
-                            UIManager:show(InfoMessage:new{ text = _("PIN saved. KindleOS asks for it when it opens and after sleep."), timeout = 4 })
-                            if on_done then on_done() end
-                        end },
-                    } },
-                }
-                UIManager:show(again)
-                again:onShowKeyboard()
-            end },
-        } },
-    }
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
+    keypad(_("New PIN (4 to 8 digits)"), _("Next"), function(first)
+        keypad(_("Enter the new PIN again"), _("Save"), function(second)
+            if first ~= second then
+                UIManager:show(InfoMessage:new{ text = _("The two PINs were different. Nothing was changed."), timeout = 3 })
+                return
+            end
+            Pin.set(first)
+            UIManager:show(InfoMessage:new{ text = _("PIN saved. KindleOS asks for it when it opens and after sleep."), timeout = 4 })
+            if on_done then on_done() end
+        end)
+    end)
 end
 
 return Pin

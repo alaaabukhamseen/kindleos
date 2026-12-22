@@ -203,6 +203,10 @@ local function download(cfg, f, dest, poll, on_bytes)
         if have == 0 then os.remove(part) end -- never leave an empty .part behind
         return ...
     end
+    if f.size == 0 then
+        local h = io.open(part, "wb")
+        if h then h:close() end
+    end
     while have < f.size do
         -- Cancel pressed: stop here; what arrived stays in the .part file and continues next sync
         if poll and poll() then return finish(false, Sync.CANCELLED) end
@@ -349,6 +353,28 @@ function Sync.has_unfinished()
     return false
 end
 
+local SHELF_OF = { Books = "books", Manga = "manga" }
+
+--- A book was deleted, renamed or moved on the Kindle: do not download it again (unless it is uploaded again later).
+function Sync.forget_book(path, size)
+    local folder, name = path:match("/KindleOS Library/([^/]+)/([^/]+)$")
+    local shelf = folder and SHELF_OF[folder]
+    if not shelf then return end
+    local s = store()
+    local removed = s:readSetting("removed") or {}
+    removed[shelf .. "/" .. name] = { size = size, at = os.time() }
+    s:saveSetting("removed", removed)
+    s:flush()
+end
+
+--- Was this website file removed here? f.added (when it was uploaded) later than the removal means: send it again.
+--- offset = website clock minus Kindle clock, so a Kindle with a wrong date still compares correctly.
+local function was_removed(removed, f, offset)
+    local r = removed[f.shelf .. "/" .. f.name]
+    if not r or r.size ~= f.size then return false end
+    return not (type(f.added) == "number" and f.added > r.at + offset)
+end
+
 --- Did the person press Cancel in the last sync?
 function Sync.last_cancelled() return store():readSetting("last_cancelled") == true end
 
@@ -374,20 +400,27 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- the report the website shows
 -- ---------------------------------------------------------------------------------------------
+-- the website keeps at most 200 names of each list and refuses a report over 70 kB
+local function first(list, n)
+    local out = {}
+    for i = 1, math.min(#list, n) do out[i] = list[i] end
+    return out
+end
+
 local function send_report(cfg, r)
     local body = {
         ok = r.ok,
         device = Device.model,
         kindleos = require("kindleos.version"),
         revision = r.revision,
-        downloaded = r.downloaded,
-        skipped = r.skipped,
-        received = r.received,
+        downloaded = first(r.downloaded, 200),
+        skipped = first(r.skipped, 100),
+        received = first(r.received, 200),
         failed = r.failed,
         applied = r.applied,
         restart_needed = r.restart_needed,
     }
-    pcall(function() body.library = require("kindleos.library").report(300) end)
+    pcall(function() body.library = require("kindleos.library").report(200) end)
     pcall(function() body.wordpacks = require("kindleos.wordpacks").revision() end)
     pcall(function() body.koreader = require("version"):getShortVersion() end)
     local battery = require("kindleos.power").read()
@@ -439,6 +472,8 @@ function Sync.run(progress, poll)
 
     -- 1. files
     local files = manifest.files
+    local removed = store():readSetting("removed") or {}
+    local offset = type(manifest.now) == "number" and manifest.now - os.time() or 0
     for i, f in ipairs(files) do
         local ok, reason = U.check_file(f)
         if not ok then
@@ -454,6 +489,8 @@ function Sync.run(progress, poll)
                     r.skipped[#r.skipped + 1] = f.name
                     r.notes[#r.notes + 1] = f.name .. ": a different file with this name is already on the Kindle, left untouched"
                 end
+            elseif was_removed(removed, f, offset) then
+                r.received[#r.received + 1] = f.shelf .. "/" .. f.name -- you removed it here: the website may drop it
             else
                 if poll and poll() then r.cancelled = true; break end
                 progress({ stage = "file", i = i, n = #files, name = f.name, size = f.size })
@@ -477,6 +514,7 @@ function Sync.run(progress, poll)
         -- stopped by the person: keep what arrived, tell the website, and leave the rest for the next sync
         local s = store()
         s:saveSetting("last_text", table.concat(U.summary_lines(r), "\n"))
+        s:saveSetting("last_time", os.time())
         s:flush()
         send_report(cfg, r)
         return r

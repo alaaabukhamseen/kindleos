@@ -72,7 +72,7 @@ function Notes.merge(a, b, now)
     local out = {}
     for i = 1, math.min(#live, Notes.MAX_NOTES) do out[#out + 1] = live[i] end
     for i = 1, math.min(#dead, 200) do out[#out + 1] = dead[i] end
-    return out
+    return out, #live > Notes.MAX_NOTES
 end
 
 function Notes.all()
@@ -112,14 +112,19 @@ end
 --- Save a note (id = nil for a new one). Returns the saved note, or nil when it was empty.
 function Notes.put(id, text, title)
     text = strip_controls(text or "")
-    if text:match("^%s*$") and (title or "") == "" then return nil end
+    if text:match("^%s*$") and (title or "") == "" then return nil, "Enter some text before saving." end
+    if #text > Notes.MAX_TEXT then return nil, "This note exceeds 20,000 bytes. Split it into shorter notes." end
     local list = Notes.all()
     local note
     for __, n in ipairs(list) do if n.id == id then note = n end end
     local t = (title and title ~= "") and title or (note and note.title ~= "" and note.title) or Notes.title_from(text)
-    local fresh = Notes.clean({ id = id or new_id(), title = t, text = text, updated = os.time(), deleted = false })
+    local updated = math.max(os.time(), note and note.updated + 1 or 0)
+    local fresh = Notes.clean({ id = id or new_id(), title = t, text = text, updated = updated, deleted = false })
     if not fresh then return nil end
-    save(Notes.merge(list, { fresh }))
+    local merged, full = Notes.merge(list, { fresh })
+    if full then return nil, "Your notebook is full. Free space before adding another note." end
+    if fresh.updated > os.time() + 24 * 3600 then return nil, "Check the date and time before saving this edit." end
+    save(merged)
     return fresh
 end
 
@@ -127,7 +132,7 @@ function Notes.remove(id)
     local list = Notes.all()
     for __, n in ipairs(list) do
         if n.id == id then
-            save(Notes.merge(list, { { id = id, title = n.title, text = "", updated = os.time(), deleted = true } }))
+            save(Notes.merge(list, { { id = id, title = n.title, text = "", updated = math.max(os.time(), n.updated), deleted = true } }))
             return true
         end
     end
@@ -147,7 +152,8 @@ function Notes.sync(cfg)
         if n then remote[#remote + 1] = n end
     end
     local before = Notes.all()
-    local merged = Notes.merge(before, remote)
+    local merged, full = Notes.merge(before, remote)
+    if full then return nil, "The combined notebook exceeds 300 notes. Free space before syncing." end
     -- what the website does not have yet, or has an older version of
     local remote_by_id = {}
     for __, n in ipairs(remote) do remote_by_id[n.id] = n end

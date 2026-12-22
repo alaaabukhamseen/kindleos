@@ -210,6 +210,14 @@ function Grid:entries()
     files = files or {}
     local entries
     if self.group then
+        -- read the series again: a book in it may have been deleted, renamed or moved
+        local now
+        for __, e in ipairs(Utils.group(files)) do
+            if e.kind == "series" and e.title == self.group.title then now = e end
+        end
+        self.group = now
+    end
+    if self.group then
         entries = {}
         for __, f in ipairs(self.group.files) do entries[#entries + 1] = { kind = "book", title = f.title, file = f } end
         entries = Utils.filter(entries, self.query)
@@ -248,7 +256,7 @@ function Grid:build()
             text = (selected and "[ " or "") .. t.label .. " " .. counts[t.id] .. (selected and " ]" or ""),
             width = tab_w, bordersize = selected and Size.border.thick or Size.border.button, radius = Screen:scaleBySize(8),
             text_font_size = 26, text_font_bold = selected,
-            callback = function() self.tab, self.group, self.page = t.id, nil, 1; self:refresh() end, show_parent = self,
+            callback = function() self.tab, self.group, self.page, self.selecting, self.selected = t.id, nil, 1, false, {}; self:refresh() end, show_parent = self,
         }
         if i < #TABS then tabs[#tabs + 1] = HorizontalSpan:new{ width = Screen:scaleBySize(8) } end
     end

@@ -55,7 +55,13 @@ function KindleOS:init()
     local Library = package.loaded["kindleos.library"]
     if Library and Library.return_after_reading then
         Library.return_after_reading = false
-        UIManager:nextTick(function() Library.open() end)
+        UIManager:nextTick(function()
+            local Pin = require("kindleos.pin")
+            if Pin.needed() then
+                return Pin.ask(function() Library.open() end, function() require("kindleos.kindle").exit_to_kindle() end)
+            end
+            Library.open()
+        end)
         opened_this_session = true
         return
     end
@@ -129,6 +135,7 @@ function KindleOS:openHome()
     if Pin.needed() then
         return Pin.ask(function() self:openHome() end, function() require("kindleos.kindle").exit_to_kindle() end)
     end
+    if package.loaded["kindleos.home"] and package.loaded["kindleos.home"].visible() then return end
     local Safe = require("kindleos.safe")
     Safe.starting() -- if KindleOS crashes before it is fine, the next start is in safe mode
     local Home = require("kindleos.home")
@@ -144,7 +151,9 @@ function KindleOS:openHome()
             local Sync = require("kindleos.sync")
             local NetworkMgr = require("ui/network/manager")
             local ok, online = pcall(function() return NetworkMgr:isOnline() end)
-            if Sync.is_configured() and ok and online then
+            -- not again when you only came back to the home screen a moment later
+            local recent = Sync.is_configured() and os.time() - (Sync.config().last_time or 0) < 10 * 60
+            if Sync.is_configured() and ok and online and not recent then
                 require("kindleos.sync_ui").run({ silent = true, after = function() pcall(home.refreshStatus, home) end })
             end
         end)

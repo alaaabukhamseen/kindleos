@@ -84,7 +84,7 @@ function Reader.menu(ui)
         buttons = {
             {
                 { text = "‹  " .. _("My library"), callback = act(function() Reader.leave(ui, "library") end) },
-                { text = _("KindleOS"), callback = act(function() Reader.leave(ui, "home") end) },
+                { text = _("Back to KindleOS"), callback = act(function() Reader.leave(ui, "home") end) },
                 { text = _("Kindle home"), callback = act(function() Reader.leave(ui, "kindle") end) },
             },
             size_row,
@@ -130,6 +130,12 @@ function Reader.attach(ui)
             screen_zone = { ratio_x = 0, ratio_y = 0, ratio_w = 1, ratio_h = 1 / 8 },
             overrides = with(MENU_ZONES, "tap_forward", "tap_backward"),
             handler = show,
+        },
+        { -- one tap back to KindleOS without putting a button over the book
+            id = "kindleos_reader_home_corner", ges = "tap",
+            screen_zone = { ratio_x = 0, ratio_y = 0, ratio_w = 0.12, ratio_h = 0.08 },
+            overrides = with(MENU_ZONES, "kindleos_reader_top", "tap_forward", "tap_backward"),
+            handler = function() Reader.leave(ui, "home"); return true end,
         },
         { -- bottom edge
             id = "kindleos_reader_bottom", ges = "tap",

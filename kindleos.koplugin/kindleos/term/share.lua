@@ -22,7 +22,8 @@ end
 function Share.save(text, now)
     text = tostring(text or "")
     local fit, trimmed = Share.fit(text)
-    return Notes.put(nil, fit, Share.title(now)), trimmed
+    local note, reason = Notes.put(nil, fit, Share.title(now))
+    return note, trimmed, reason
 end
 
 --- Send the notes to the website. Returns true, or false and the reason.

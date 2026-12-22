@@ -54,7 +54,11 @@ end
 
 --- How to open Jobman on this Kindle: { app = "app://..." } or { kpm = "name" }, or nil when it is not found.
 --- Looks in the Kindle's app list and in KPM's package list (read only).
-function Kindle.find_jobman(read)
+function Kindle.find_jobman(read, attributes)
+    local launcher = "/mnt/us/documents/jobman.sh"
+    if (attributes or lfs.attributes)(launcher, "mode") == "file" then
+        return { script = launcher }
+    end
     read = read or function(cmd)
         local p = io.popen(cmd .. " 2>/dev/null")
         if not p then return "" end
@@ -78,6 +82,10 @@ end
 function Kindle.open_jobman()
     local how = Kindle.find_jobman()
     if not how then return false end
+    if how.script then
+        Kindle.exit_to_kindle("sh " .. sh_quote(how.script))
+        return true
+    end
     if how.app then return Kindle.open_app(how.app) end
     Kindle.exit_to_kindle(KPM .. " launch " .. sh_quote(how.kpm))
     return true

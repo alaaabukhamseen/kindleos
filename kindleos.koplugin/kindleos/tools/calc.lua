@@ -18,7 +18,7 @@ local function tokens(s)
     s = s:gsub("×", "*"):gsub("÷", "/"):gsub("−", "-"):gsub("–", "-"):gsub("%s+", "")
     while i <= #s do
         local c = s:sub(i, i)
-        local num = s:match("^%d*%.?%d+", i) or s:match("^%d+%.?", i)
+        local num = s:match("^%d+%.?%d*", i) or s:match("^%.%d+", i)
         if num then
             -- scientific notation as the calculator itself prints it: 1.5e20, 2e-3
             local exp = s:match("^[eE][%+%-]?%d+", i + #num)
@@ -26,6 +26,7 @@ local function tokens(s)
                 -- "2e" followed by digits is a number only if what follows is not a name ("2e3" yes, "2exp" no)
                 num = num .. exp
             end
+            if s:sub(i + #num, i + #num) == "." then fail("Invalid decimal number") end
             out[#out + 1] = { t = "num", v = tonumber(num) }
             i = i + #num
         elseif c:find("[%+%-%*/%^%%!(),]") then
